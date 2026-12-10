@@ -28,7 +28,7 @@ The site accepts `schema_version` N and N−1, and a schema bump ships in two re
 - client-facing paths under `/api/v1/…` for these documents (Lookout ADR-0007 says the first API for the iOS app starts at v1; none exists for the snapshot yet), and
 - a Lookout ADR on how long an old schema version stays readable for the app (seed decisions, "What stays in the Lookout repo").
 
-Until then, the app reads the site's current paths in development and accepts the same versions the site accepts.
+Tracked in stonematt/lookout#802. Until then, the app reads the site's current paths in development and accepts the same versions the site accepts.
 
 ## Consequences
 
