@@ -1,3 +1,4 @@
+import Accessibility
 import Charts
 import SwiftUI
 
@@ -31,11 +32,14 @@ struct TemperatureZoomBody: View {
           .foregroundStyle(Color.token(.ink))
           .lineLimit(1)
           .minimumScaleFactor(0.5)
-          .accessibilityLabel("Temperature \(Format.degrees(snapshot.current.temperatureF))")
+          .accessibilityLabel(
+            "Temperature \(Format.spokenDegrees(snapshot.current.temperatureF))")
         if let delta = Format.nowDelta(snapshot.temperatureContext.usualBand?.nowDelta) {
           Text(delta)
             .lexend(.findingPhone)
             .foregroundStyle(Color.token(.ink2))
+            .accessibilityLabel(
+              Format.spokenNowDelta(snapshot.temperatureContext.usualBand?.nowDelta) ?? delta)
         }
       }
       .padding(.bottom, .token(.s4))
@@ -58,7 +62,9 @@ struct TemperatureZoomBody: View {
             .lexend(.label, relativeTo: .caption)
             .foregroundStyle(Color.token(.ink3))
         }
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(
+          "\(zoom.position ?? Format.spokenMissing), now against the record's middle half")
         WindowsChart(zoom: zoom)
         Legend {
           Swatch(color: .token(.tempIqr))
@@ -208,6 +214,13 @@ private struct TodayChart: View {
       }
     }
     .frame(height: height)
+    // Past this size the four hour labels collide; the hero and the values list carry the numbers
+    // in full size, and VoiceOver reads the chart's values from its audio graph.
+    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel("Today against the usual band")
+    .accessibilityValue(zoom.now.map { "now \(Format.spokenDegrees($0))" } ?? "")
+    .accessibilityChartDescriptor(AudioGraph(descriptor: zoom.todayChartDescriptor()))
   }
 
   /// The median draws in the median token over the band. Without a middle half it has no band
@@ -391,7 +404,8 @@ private struct WindowValues: View {
             value(row)
           }
         }
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(row.spokenRange)
       }
     }
   }

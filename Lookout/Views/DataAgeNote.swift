@@ -42,8 +42,8 @@ struct DataAgeNote: View {
 
   /// The time of the reading, in ink, or nil without a reading or a known time zone.
   private var stamp: Text? {
-    guard let observedAtMs, let timeZone else { return nil }
-    return Text(DataAge.stamp(observedAtMs, timeZone: timeZone))
+    guard let stampText else { return nil }
+    return Text(stampText)
       .fontWeight(.medium)
       .foregroundStyle(Color.token(.ink))
   }
@@ -65,6 +65,20 @@ struct DataAgeNote: View {
     }
     .lexend(.body, relativeTo: .subheadline)
     .foregroundStyle(Color.token(.ink2))
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(Self.spokenLine(age, stamp: stampText))
+  }
+
+  /// The live line as VoiceOver says it: `Newest reading Wed, Dec 9, 10:49 pm. Stale: 1 day 14
+  /// hours old`. The stale chip's hatch and the hollow dot are drawn only; these words carry them.
+  static func spokenLine(_ age: DataAge, stamp: String?) -> String {
+    guard let stamp else { return age.spokenText }
+    return "Newest reading \(stamp). \(age.spokenText)"
+  }
+
+  private var stampText: String? {
+    guard let observedAtMs, let timeZone else { return nil }
+    return DataAge.stamp(observedAtMs, timeZone: timeZone)
   }
 
   @ViewBuilder
