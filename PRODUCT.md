@@ -12,7 +12,8 @@ SwiftUI and Swift Charts, one universal iPhone and iPad app with WidgetKit widge
 
 ## Users
 
-- **The station operator (Matt)**, who checks his stations several times a day, mostly on a phone, in short glances between other things. Friends he shares the app with through TestFlight see the same thing.
+- **The station operator (Matt)**, who checks his stations several times a day, mostly on a phone, in short glances between other things. Friends he shares the app with through TestFlight see the same stations unless they set their own server.
+- **A friend with their own Lookout** (Kurt, for one), who types their Lookout server's address into Settings and sees their own stations.
 - **A visitor** who arrives from Matt's consulting site through the unlisted App Store listing, and App Review. They own no station. For them the app is mostly marketing: a showcase of the work. They get no separate onboarding. The app opens on the default station, Lookout Post, as the web site does, and that view is the pitch.
 
 ## Product Purpose
@@ -28,13 +29,14 @@ The same as Lookout's: this station's own measured, hyperlocal record since Febr
 - On iPhone: short glances. The app opens on the default station's Overview.
 - On iPad: a full-screen view to read at leisure, like Lookout's desktop grid.
 - Widgets on the Home Screen and Lock Screen show the snapshot's widget view. iOS decides when they refresh.
-- Station switching lists the stations in Lookout's station index.
+- Station switching lists the stations in the station index of the Lookout server set in Settings. The default server is lookout.stonecover.com.
 
 ## Capabilities and Constraints
 
 - **A presentation layer.** The app draws the Lookout snapshot and decides nothing (ADR-0002). Every value, finding, tile title and widget view comes from Lookout.
-- **First release:** the Overview (hero and rain tile; the mosaic waits), one tile zoom (temperature, with its windows), station switching, the iPad layout (a zoom opens as a sheet), and widgets in three views: rain_event, dry_spell and temperature_ranges.
-- **Second release:** a Live Activity for an ongoing rain event, and widgets that update within a minute.
+- **First release, iPhone only:** the Overview (hero and rain tile; the mosaic waits), one tile zoom (temperature, with its windows), station switching, and Settings with the Lookout server address. It shows a stale or offline snapshot plainly, and it works at large Dynamic Type sizes. The goal is the app on Matt's phone.
+- **Second release:** the iPad layout (a tile zoom opens as a sheet), and widgets in three views: rain_event, dry_spell and temperature_ranges.
+- **Third release:** a Live Activity for an ongoing rain event, and widgets that update within a minute.
 - Measured data only, no forecast. Imperial units. Station-local time. A gap in the record stays visible. These are Lookout's rules (Lookout `PRODUCT.md`).
 - **Open:** the Home Screen name and the minimum iOS version.
 
