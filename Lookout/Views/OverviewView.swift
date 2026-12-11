@@ -22,8 +22,17 @@ struct OverviewView: View {
         .padding(.bottom, .token(.s4))
       }
       .background(Color.token(.ground))
-      .navigationTitle(model.station?.name ?? model.snapshot?.station.name ?? "")
+      .navigationTitle(
+        model.station.map(StationMenu.name(of:)) ?? model.snapshot?.station.name ?? ""
+      )
       .refreshable { await model.load() }
+      .toolbar {
+        ToolbarItem(placement: .topBarTrailing) {
+          StationMenu(stations: model.stationIndex?.stations ?? [], current: model.station) {
+            station in Task { await model.choose(station) }
+          }
+        }
+      }
     }
     .task { await model.load() }
   }
