@@ -62,7 +62,7 @@ struct AppModelTests {
       server: LookoutServer(
         baseURL: URL(string: "https://lookout.example")!,
         transport: try FixtureTransport(directory: Fixtures.liveDirectory)),
-      choices: choices)
+      choices: choices, saved: .fresh())
     await otherServer.load()
 
     #expect(otherServer.station == otherServer.stationIndex?.defaultStation)
@@ -81,7 +81,8 @@ struct AppModelTests {
         }
       ]) { $1 })
 
-    let relaunched = AppModel(server: LookoutServer(transport: transport), choices: choices)
+    let relaunched = AppModel(
+      server: LookoutServer(transport: transport), choices: choices, saved: .fresh())
     await relaunched.load()
 
     #expect(relaunched.station != dropped)
@@ -119,7 +120,8 @@ struct AppModelTests {
         $0["schema_version"] = 6
       },
     ])
-    let model = AppModel(server: LookoutServer(transport: transport), choices: .fresh())
+    let model = AppModel(
+      server: LookoutServer(transport: transport), choices: .fresh(), saved: .fresh())
 
     await model.load()
 
@@ -131,7 +133,8 @@ struct AppModelTests {
     let transport = FixtureTransport(responses: [
       "/stations": try Fixtures.data("live/stations.json") { $0["schema_version"] = 2 }
     ])
-    let model = AppModel(server: LookoutServer(transport: transport), choices: .fresh())
+    let model = AppModel(
+      server: LookoutServer(transport: transport), choices: .fresh(), saved: .fresh())
 
     await model.load()
 
@@ -140,7 +143,8 @@ struct AppModelTests {
 
   @Test func showsAServerThatDoesNotAnswer() async {
     let model = AppModel(
-      server: LookoutServer(transport: UnreachableTransport()), choices: .fresh())
+      server: LookoutServer(transport: UnreachableTransport()), choices: .fresh(),
+      saved: .fresh())
 
     await model.load()
 
@@ -151,20 +155,137 @@ struct AppModelTests {
     let transport = FixtureTransport(responses: [
       "/stations": try Fixtures.data("live/stations.json")
     ])
-    let model = AppModel(server: LookoutServer(transport: transport), choices: .fresh())
+    let model = AppModel(
+      server: LookoutServer(transport: transport), choices: .fresh(), saved: .fresh())
 
     await model.load()
 
     #expect(model.phase == .failed(.unreadable))
   }
+
+  // MARK: Saved snapshot and offline (#9)
+
+  @Test func launchShowsTheSavedSnapshotBeforeTheServerAnswers() async throws {
+    let choices = StationChoiceStore.fresh()
+    let saved = SnapshotStore.fresh()
+    let first = try liveModel(choices: choices, saved: saved)
+    await first.load()
+    let lastRead = try #require(first.snapshot)
+
+    let gate = Gate()
+    let relaunched = AppModel(
+      server: LookoutServer(
+        transport: HeldTransport(
+          inner: try FixtureTransport(directory: Fixtures.liveDirectory), gate: gate)),
+      choices: choices, saved: saved)
+    let loading = Task { await relaunched.load() }
+    await gate.untilHeld()
+
+    #expect(relaunched.phase == .loaded(lastRead))
+    #expect(relaunched.station?.mac == lastRead.station.mac)
+    #expect(!relaunched.isOffline)
+
+    await gate.release()
+    await loading.value
+    #expect(relaunched.phase == .loaded(lastRead))
+  }
+
+  @Test func launchWithNothingSavedShowsLoadingUntilTheServerAnswers() async throws {
+    let gate = Gate()
+    let model = AppModel(
+      server: LookoutServer(
+        transport: HeldTransport(
+          inner: try FixtureTransport(directory: Fixtures.liveDirectory), gate: gate)),
+      choices: .fresh(), saved: .fresh())
+    let loading = Task { await model.load() }
+    await gate.untilHeld()
+
+    #expect(model.phase == .loading)
+
+    await gate.release()
+    await loading.value
+    #expect(model.snapshot != nil)
+  }
+
+  @Test func offlineShowsTheLastSavedSnapshotAndSaysSo() async throws {
+    let choices = StationChoiceStore.fresh()
+    let saved = SnapshotStore.fresh()
+    let first = try liveModel(choices: choices, saved: saved)
+    await first.load()
+    let station = try #require(first.stationIndex?.stations.dropFirst().first)
+    await first.choose(station)
+    let lastRead = try #require(first.snapshot)
+
+    let offline = AppModel(
+      server: LookoutServer(transport: UnreachableTransport()), choices: choices, saved: saved)
+    await offline.load()
+
+    #expect(offline.phase == .loaded(lastRead))
+    #expect(offline.station == station)
+    #expect(offline.stationIndex == first.stationIndex)
+    #expect(offline.isOffline)
+  }
+
+  @Test func offlineWithNothingSavedShowsTheFailure() async throws {
+    let choices = StationChoiceStore.fresh()
+    let saved = SnapshotStore.fresh()
+    let first = try liveModel(choices: choices, saved: saved)
+    await first.load()
+
+    let otherServer = AppModel(
+      server: LookoutServer(
+        baseURL: URL(string: "https://lookout.example")!, transport: UnreachableTransport()),
+      choices: choices, saved: saved)
+    await otherServer.load()
+
+    #expect(otherServer.phase == .failed(.unreachable))
+    #expect(!otherServer.isOffline)
+  }
+
+  @Test func offlineChoosingAStationShowsItsSavedSnapshot() async throws {
+    let choices = StationChoiceStore.fresh()
+    let saved = SnapshotStore.fresh()
+    let first = try liveModel(choices: choices, saved: saved)
+    await first.load()
+    let home = try #require(first.snapshot)
+    let station = try #require(first.stationIndex?.stations.dropFirst().first)
+    await first.choose(station)
+    await first.choose(try #require(first.stationIndex?.defaultStation))
+
+    let offline = AppModel(
+      server: LookoutServer(transport: UnreachableTransport()), choices: choices, saved: saved)
+    await offline.load()
+    #expect(offline.phase == .loaded(home))
+    await offline.choose(station)
+
+    #expect(offline.snapshot?.station.mac == station.mac)
+    #expect(offline.isOffline)
+  }
+
+  @Test func aServerErrorIsNotOffline() async throws {
+    let choices = StationChoiceStore.fresh()
+    let saved = SnapshotStore.fresh()
+    let first = try liveModel(choices: choices, saved: saved)
+    await first.load()
+
+    let failing = AppModel(
+      server: LookoutServer(transport: FixtureTransport(responses: [:])), choices: choices,
+      saved: saved)
+    await failing.load()
+
+    #expect(failing.phase == .failed(.unreadable))
+    #expect(!failing.isOffline)
+  }
 }
 
 /// The live snapshot copies served as one server.
 @MainActor
-private func liveModel(choices: StationChoiceStore) throws -> AppModel {
+private func liveModel(choices: StationChoiceStore, saved: SnapshotStore = .fresh()) throws
+  -> AppModel
+{
   AppModel(
     server: LookoutServer(transport: try FixtureTransport(directory: Fixtures.liveDirectory)),
-    choices: choices)
+    choices: choices, saved: saved)
 }
 
 extension StationChoiceStore {
@@ -178,7 +299,53 @@ extension StationChoiceStore {
   }
 }
 
-/// A server that never answers, as when the phone is offline.
-private struct UnreachableTransport: Transport {
-  func get(_ url: URL) async throws -> Data { throw TransportError.unreachable }
+extension SnapshotStore {
+  /// An empty store in a directory of its own under the test host's temporary directory: tests
+  /// never touch the app's saved snapshots.
+  static func fresh() -> SnapshotStore {
+    SnapshotStore(
+      directory: FileManager.default.temporaryDirectory.appending(
+        path: "SnapshotStore-\(UUID().uuidString)", directoryHint: .isDirectory))
+  }
+}
+
+/// Holds every read until the test releases it, so a test can look at the app before the server
+/// answers.
+private actor Gate {
+  private var isOpen = false
+  private var held: [CheckedContinuation<Void, Never>] = []
+  private var watchers: [CheckedContinuation<Void, Never>] = []
+
+  /// Waits here until `release()`.
+  func pass() async {
+    guard !isOpen else { return }
+    await withCheckedContinuation {
+      held.append($0)
+      watchers.forEach { $0.resume() }
+      watchers = []
+    }
+  }
+
+  /// Returns once a read is held at the gate.
+  func untilHeld() async {
+    guard held.isEmpty else { return }
+    await withCheckedContinuation { watchers.append($0) }
+  }
+
+  func release() {
+    isOpen = true
+    held.forEach { $0.resume() }
+    held = []
+  }
+}
+
+/// A server that answers like `inner`, once the gate opens.
+private struct HeldTransport: Transport {
+  let inner: FixtureTransport
+  let gate: Gate
+
+  func get(_ url: URL) async throws -> Data {
+    await gate.pass()
+    return try await inner.get(url)
+  }
 }

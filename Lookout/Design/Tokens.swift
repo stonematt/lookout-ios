@@ -47,7 +47,9 @@ struct Tokens: Sendable {
     }
     self.types = types
     var lengths: [String: CGFloat] = [:]
-    for token in file.spacing.tokens + file.radius.tokens {
+    for token in file.spacing.tokens + file.radius.tokens + file.hatching.tokens
+      + file.size.tokens
+    {
       lengths[token.name] = Self.points(token.value)
     }
     self.lengths = lengths
@@ -93,6 +95,9 @@ enum ColorToken: String, CaseIterable, Sendable {
   case ink3 = "ink-3"
   case inkOnNow = "ink-on-now"
   case now
+  case ruleStrong = "rule-strong"
+  case hatch
+  case rainBar = "rain-bar"
 }
 
 /// The type tokens the app uses, by their name in tokens.json.
@@ -105,7 +110,7 @@ enum TypeToken: String, CaseIterable, Sendable {
   case body
 }
 
-/// The spacing and radius tokens the app uses, by their name in tokens.json.
+/// The spacing, radius, hatching and size tokens the app uses, by their name in tokens.json.
 enum LengthToken: String, CaseIterable, Sendable {
   case s1 = "s-1"
   case s2 = "s-2"
@@ -114,6 +119,10 @@ enum LengthToken: String, CaseIterable, Sendable {
   case gutter
   case tilePadPhone = "tile-pad-phone"
   case radiusTilePhone = "r-tile-phone"
+  case hatchChipStripe = "hatch-chip-stripe"
+  case hatchChipRepeat = "hatch-chip-repeat"
+  case hatchSwatch = "hatch-swatch"
+  case radiusCell = "r-cell"
 }
 
 private struct TokenFile: Decodable {
@@ -136,6 +145,8 @@ private struct TokenFile: Decodable {
   let type: TypeFile
   let spacing: LengthGroup
   let radius: LengthGroup
+  let hatching: LengthGroup
+  let size: LengthGroup
 }
 
 extension UIColor {
@@ -156,6 +167,6 @@ extension Color {
 }
 
 extension CGFloat {
-  /// A spacing or radius from Lookout's tokens.
+  /// A spacing, radius, hatching or size length from Lookout's tokens.
   static func token(_ token: LengthToken) -> CGFloat { Tokens.bundled.length(token) }
 }
