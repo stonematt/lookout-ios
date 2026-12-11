@@ -16,6 +16,7 @@ struct OverviewView: View {
             LoadFailureView(failure: failure)
           case .loaded(let snapshot):
             NowTile(snapshot: snapshot)
+            RainTile(snapshot: snapshot)
           }
         }
         .padding(.horizontal, .token(.gutter))
