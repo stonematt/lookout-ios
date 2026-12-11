@@ -140,7 +140,7 @@ svg text{font-family:"Lexend Variable",Lexend,system-ui,sans-serif;fill:var(--in
 .c-wet{fill:var(--rain-bar)}
 .c-dry{fill:none;stroke:var(--rule-strong);stroke-width:1}
 .c-wind{fill:var(--ink-3)}
-.sample{display:inline-block;font-size:11px;line-height:14px;font-weight:600;color:var(--ink-2);border:1px solid var(--rule-strong);border-radius:7px;padding:0 6px;margin-left:6px;vertical-align:middle;font-family:-apple-system,system-ui,sans-serif;letter-spacing:0}
+.sample{display:inline-block;font-size:12px;line-height:16px;font-weight:600;color:var(--ink-2);border:1px solid var(--rule-strong);border-radius:7px;padding:0 6px;margin-left:6px;vertical-align:middle;font-family:-apple-system,system-ui,sans-serif;letter-spacing:0}
 
 .season{margin-top:16px;padding-top:14px;border-top:1px solid var(--rule)}
 .meter{display:flex;align-items:center;gap:10px;font-size:12px;line-height:16px;color:var(--ink-2);margin-top:8px}
@@ -210,7 +210,12 @@ svg text{font-family:"Lexend Variable",Lexend,system-ui,sans-serif;fill:var(--in
 .setsheet .cell+.cell{border-top:.5px solid var(--menu-sep)}
 .setsheet .cell .s{font-size:13px;line-height:17px;color:var(--sys-2)}
 .setsheet .field{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.setsheet .field.err{font-weight:400}
+.setsheet .field.ph{color:var(--sys-2)}
+.setsheet .swrow{position:relative;overflow:hidden}
+.setsheet .swin{transform:translateX(-88px);background:var(--g-cell)}
+.setsheet .swrow+.cell,.setsheet .cell+.swrow{border-top:.5px solid var(--menu-sep)}
+.setsheet .swdel{position:absolute;right:0;top:0;bottom:0;width:88px;background:#ff453a;color:#fff;font-size:17px;display:flex;align-items:center;justify-content:center}
+.setsheet .swrow .cell{border-top:0}
 .setsheet .gf b{font-weight:600;color:var(--sys-label)}
 .setsheet .sample{margin-left:0}
 .theme-dark{--g-bg:#1c1c1e;--g-cell:#2c2c2e}
@@ -243,6 +248,9 @@ svg text{font-family:"Lexend Variable",Lexend,system-ui,sans-serif;fill:var(--in
 .menu .mi .n{font-size:17px;line-height:22px}
 .menu .mi .s{font-size:13px;line-height:17px;color:var(--sys-2)}
 .menu .mi svg{flex:none}
+.menu .msec{height:8px;background:rgba(0,0,0,.18)}
+.theme-light .menu .msec{background:rgba(60,60,67,.1)}
+.menu .mback{justify-content:flex-start}
 
 /* sheet (iPad) */
 .sheet{position:absolute;z-index:80;left:277px;top:60px;width:640px;height:742px;border-radius:24px;background:var(--ground);overflow:hidden;--surface:var(--ground)}

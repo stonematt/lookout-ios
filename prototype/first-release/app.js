@@ -323,11 +323,29 @@
   const gearPts = Array.from({ length: 16 }, (_, i) => { const r = i % 2 ? 7.6 : 10.2, a = (i / 16) * 2 * Math.PI - Math.PI / 16; return (11 + r * Math.cos(a)).toFixed(2) + "," + (11 + r * Math.sin(a)).toFixed(2); }).join(" ");
   G.gear = `<svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><polygon points="${gearPts}"/><circle cx="11" cy="11" r="3"/></svg>`;
 
-  /* ---------- station menu ---------- */
-  function menu(top, right) {
-    return `<div class="scrim"></div><div class="menu" style="top:${top}px;right:${right}px"><div class="mh">Stations</div>${STATIONS.stations
-      .map((s) => `<div class="mi"><div><div class="n">${station(s)}</div></div>${s.mac === S.station.mac ? G.check : ""}</div>`)
-      .join("")}</div>`;
+  /* ---------- servers (visited list; the second is a labelled sample) ---------- */
+  const DEFAULT_SERVER = "https://lookout.stonecover.com";
+  const SAMPLE_SERVER = "https://lookout.example.org";
+  const host = (u) => u.replace(/^https:\/\//, "");
+  const SERVERS = [
+    { url: DEFAULT_SERVER, count: STATIONS.stations.length },
+    { url: SAMPLE_SERVER, count: 3, sample: true },
+  ];
+  const nStations = (n) => `${n} station${n === 1 ? "" : "s"}`;
+
+  /* ---------- station menu: stations, then a nested Server submenu ---------- */
+  const chevR = `<svg width="9" height="14" viewBox="0 0 9 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m1.5 1.5 5.5 5.5-5.5 5.5"/></svg>`;
+  function menu(top, right, sub) {
+    let inner;
+    if (sub) {
+      inner = `<div class="mi mback" style="border-top:0">${G.back.replace('width="12" height="20"', 'width="9" height="15"')}<div class="n" style="margin-left:10px;font-weight:600">Server</div><span></span></div>` +
+        SERVERS.map((v) => `<div class="mi"><div><div class="n">${host(v.url)}</div><div class="s">${nStations(v.count)}${v.sample ? " \u00b7 sample" : ""}</div></div>${v.url === DEFAULT_SERVER ? G.check : ""}</div>`).join("");
+    } else {
+      inner = `<div class="mh">Stations</div>` + STATIONS.stations
+        .map((s) => `<div class="mi"><div><div class="n">${station(s)}</div></div>${s.mac === S.station.mac ? G.check : ""}</div>`).join("") +
+        `<div class="msec"></div><div class="mi" style="border-top:0"><div><div class="n">Server</div><div class="s">${host(DEFAULT_SERVER)}</div></div>${chevR}</div>`;
+    }
+    return `<div class="scrim"></div><div class="menu" style="top:${top}px;right:${right}px">${inner}</div>`;
   }
 
   /* ---------- phone frames ---------- */
@@ -348,25 +366,33 @@
       ? `<div class="nav inline sys"><div class="t-inline">${NAME}</div><div class="row1"><span></span>${navBtns}</div></div>`
       : `<div class="nav sys"><div class="row1"><span></span>${navBtns}</div><div class="large">${NAME}</div></div>`;
     const time = st ? clock(st.nowMs).replace(" pm", "").replace(" am", "") : devClock;
-    return `<div class="device phone"><div class="screen theme-${theme}${ax ? " ax" : ""}" data-scroll="${o.scroll || ""}" data-id="${o.id}">${body}${nav}${status(time, st && st.offline)}<div class="island"></div>${o.menu ? menu(111, 16) : ""}<div class="homebar"></div></div></div>`;
+    return `<div class="device phone"><div class="screen theme-${theme}${ax ? " ax" : ""}" data-scroll="${o.scroll || ""}" data-id="${o.id}">${body}${nav}${status(time, st && st.offline)}<div class="island"></div>${o.menu ? menu(111, 16, o.menu === "server") : ""}<div class="homebar"></div></div></div>`;
   }
 
   /* ---------- Settings (a sheet from the gear in the nav bar) ---------- */
-  const DEFAULT_SERVER = "https://lookout.stonecover.com";
   function phoneSettings(o) {
-    const ok = o.state === "ok";
-    const server = ok ? DEFAULT_SERVER : o.server;
-    const stationRows = STATIONS.stations.map((s) => `<div class="cell"><div>${station(s)}</div></div>`).join("");
-    const result = ok
-      ? `<div class="gh">Stations on this server</div><div class="cells">${stationRows}</div><div class="gf">${STATIONS.stations.length} stations, read from the station index.</div>`
-      : `<div class="gf"><b>Could not read a station index from this address.</b> Check the address, and that it is a Lookout server. The app keeps using ${DEFAULT_SERVER}.</div>`;
+    const chk = `<span style="display:flex">${G.check}</span>`;
+    const rows = SERVERS.map((v) => {
+      const cell = `<div class="cell"><div><div>${host(v.url)}</div><div class="s">${nStations(v.count)}${v.sample ? ' <span class="sample">sample</span>' : ""}</div></div>${v.url === DEFAULT_SERVER ? chk : ""}</div>`;
+      return o.swipe === v.url
+        ? `<div class="swrow"><div class="swin">${cell}</div><div class="swdel">Delete</div></div>`
+        : cell;
+    }).join("");
+    const err = o.state === "err";
+    const field = err
+      ? `<span class="field">https://lookout.exmple.org</span><span style="color:#ff453a;display:flex"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="9"/><path d="M11 6v6M11 15.5v.1"/></svg></span>`
+      : `<span class="field ph">https://</span>`;
+    const foot = err
+      ? `<div class="gf"><b>Could not read a station index from this address.</b> Check the spelling and that it starts with https://. Your list is unchanged.</div>`
+      : `${o.added ? `<div class="gf"><b>Added ${host(SAMPLE_SERVER)}</b> (${nStations(3)}).</div>` : ""}<div class="gf" style="padding-top:${o.added ? 12 : 7}px">The address of a Lookout deployment. It is added once the app can read its stations.</div>`;
     return `<div class="device phone"><div class="screen theme-dark" data-id="${o.id}">
       <div style="position:absolute;inset:0;background:#000"></div>
       <div class="setsheet sys"><div class="sbar">Settings<span class="donebtn">Done</span></div>
-        <div class="gh" style="margin-top:12px">Lookout server</div>
-        <div class="grp" style="margin:0 16px"><div class="cells"><div class="cell"><span class="field">${server}</span></div></div></div>
-        <div class="gf" style="margin:0 16px 0">The address of a Lookout deployment. The app reads its stations and snapshots from here.</div>
-        <div class="grp">${result}</div>
+        <div class="gh" style="margin-top:12px">Lookout servers</div>
+        <div class="grp"><div class="cells">${rows}</div></div>
+        <div class="gf" style="margin:0 16px">The app keeps each server's last station and saved snapshot. Tap a server to switch. Swipe a row to remove it.</div>
+        <div class="gh">Add server</div>
+        <div class="grp"><div class="cells"><div class="cell">${field}</div></div>${foot}</div>
       </div>
       ${status(devClock)}<div class="island"></div><div class="homebar"></div></div></div>`;
   }
@@ -566,12 +592,13 @@
     ${fig(phoneOverview({ id: "ph-ax-rain", ax: true, scroll: 1420 }), `<b>Large Dynamic Type, accessibility 3, rain tile.</b> The story sentence runs to several lines. The season line stacks, and each wet-hours meter becomes label, bar, value. The chart keeps its shape with larger labels.`)}
   </div>
   <div class="row" style="margin-top:56px">
-    ${fig(phoneSettings({ id: "ph-set-ok", state: "ok" }), `<b>Settings, server checked.</b> Reached from the gear in the nav bar; a sheet with Done. One field, "Lookout server", defaulting to ${DEFAULT_SERVER}, so a friend can point the app at their own Lookout. After the check, the server's stations are listed from its station index. <span class='q'>Open: does changing the server drop the saved snapshot and the last station choice?</span>`)}
-    ${fig(phoneSettings({ id: "ph-set-err", state: "err", server: "https://lookout.example.org" }), `<b>Settings, server could not be read.</b> The check runs when the address is committed (Return, or Done). It names the problem and the recovery, and the app keeps the previous server. <span class="sample">sample</span> The address is made up.`)}
+    ${fig(phoneSettings({ id: "ph-set-ok", added: true, swipe: SAMPLE_SERVER }), `<b>Settings, servers added and one row swiped.</b> A sheet with Done, reached from the gear. "Lookout servers" lists each server visited: host, station count, a checkmark on the current one. Tap a row to switch; the Overview then shows that server's last station and its saved snapshot at once. The swiped row shows Delete (only the current server cannot be removed). Below, "Add server" took an address, read its station index and added it. The sheet sits over black here; on device the Overview recedes behind it. <span class="sample">sample</span> ${host(SAMPLE_SERVER)} and its 3 stations are made up; the default server's count is read from the snapshot.`)}
+    ${fig(phoneSettings({ id: "ph-set-err", state: "err" }), `<b>Settings, add failed.</b> The check runs when the address is committed (Return). The error names the problem and the recovery, and the list stays exactly as it was. <span class="sample">sample</span> The mistyped address is made up.`)}
   </div>
   <div class="row" style="margin-top:56px">
     ${fig(phoneZoom(), "<b>Tile zoom, a native push.</b> Temperature, inline title, back button labelled with the parent title, edge swipe back. <span class='q'>Release one: temperature is the only zoom, with its windows and the whole record.</span>")}
-    ${fig(phoneOverview({ id: "ph-menu", menu: true }), "<b>Station menu open.</b> Pull-down listing the station index, current station checked. <span class='q'>Open: switching stations reloads the Overview; does the last choice persist across launches?</span>")}
+    ${fig(phoneOverview({ id: "ph-menu", menu: true }), "<b>Station menu open.</b> Pull-down listing the current server's stations, current station checked, then a Server row with a chevron that opens the visited servers. Switching never needs Settings. <span class='q'>Open: switching stations reloads the Overview; does the last choice persist across launches?</span>")}
+    ${fig(phoneOverview({ id: "ph-menu-server", menu: "server" }), "<b>Server submenu.</b> The Server row replaces the menu with the visited servers, host and station count, current checked; a back row returns. Picking one shows that server's last station and saved snapshot at once. <span class='sample'>sample</span> The second server is made up.")}
   </div></section>
 
   <section class="section" style="border-top:2px solid #6b7480;padding-top:28px;margin-top:96px"><h2 style="font-size:26px">After the first release: iPad and widgets</h2>
@@ -586,6 +613,7 @@
 
   <section class="section" id="widgets"><h2>Widgets and Lock Screen</h2>
   <p class="lede">Home Screen sizes at true size on a flat wallpaper: small 158 x 158, medium 338 x 158, large 338 x 354. Each shows the feature in one glance: number, short delta, mini chart, now in orange. The live view is rain_event; dry_spell and temperature_ranges are built from the snapshot's dry_spell, rain_tab and temperature_context fields. No sample values were needed.</p>
+  <p class="lede"><b>After the first release: server and station per widget.</b> Decided Dec 11: the app keeps a list of visited servers, each with its own last station and saved snapshot. Each widget will be configured (Edit Widget) with a server from that list and a station, so one Home Screen can show stations from different servers. The configuration is not drawn.</p>
   <div class="row" style="margin-bottom:40px">
     ${fig(lockScreen(), `<b>Lock Screen, live view.</b> Inline, rectangular and circular accessory widgets for the rain_event view. Accessories draw in white only, so the orange now has no place here. <span class='q'>Open: the circular ring is the event total against a usual event (${inch(RN.event_total_in)} of ${inch(usualEvent)} in); is that comparison the snapshot's to make?</span>`)}
   </div>

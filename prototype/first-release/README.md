@@ -10,7 +10,10 @@ An HTML board of the native app, drawn at true point size, to settle the first r
 ## Decisions (Dec 11)
 
 - First release is iPhone only: Overview (the now tile, the rain tile, sources), the temperature zoom with its windows and the whole record, the station menu, and Settings. The mosaic, iPad and widgets come after it; the iPad and widget frames stay on the board under that heading, not redrawn.
-- Settings: one field, Lookout server, default https://lookout.stonecover.com, reached from a gear in the nav bar (a sheet with Done). After a check it lists the server's stations; if it cannot read a station index it says so and keeps the previous server.
+- Settings: reached from a gear in the nav bar (a sheet with Done). "Lookout servers" is a grouped list of the servers the app has visited (host, station count, checkmark on the current one; tap to switch, swipe to delete). Default: https://lookout.stonecover.com. "Add server" takes an address and reads its station index: success adds it to the list; "Could not read a station index" leaves the list unchanged.
+- Each server keeps its own last station and its own saved snapshot, so switching back is instant and nothing is dropped. This answers the earlier open question.
+- Station menu: the current server's stations, then a nested "Server" submenu of visited servers with the current one checked, so switching servers never needs Settings.
+- After the first release: each widget is configured (Edit Widget) with a server from the list and a station, so one Home Screen can show stations from different servers. Not drawn.
 - Stale or offline snapshot: follows the web's rule and words (hollow dot, hatched chip, "Stale: 1 h 5 m old", past 15 minutes). Offline adds one line, "Offline. Showing the last saved snapshot." Ages on those frames are samples (the phone clock set after the real last reading).
 - Large Dynamic Type (accessibility 3): hero number scales less than text and the stats drop under it; the rain tile's sentence wraps and its meters stack.
 - Station names show as the station index spells them, as on the web.
