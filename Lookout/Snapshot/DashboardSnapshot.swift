@@ -11,8 +11,6 @@ struct DashboardSnapshot: Decodable, Sendable, Equatable {
   let observedAtMs: Int64?
   let current: Current
   let temperatureContext: TemperatureContext
-  /// The rain event still under way; null when no event is open. The one "raining now" decision.
-  let activeRainEvent: ActiveRainEvent?
   /// Last rain and the now story (Lookout ADR-0011).
   let rainNow: RainNow
   /// The Rain Events tab; the app reads only the open event's curve.
@@ -69,13 +67,6 @@ struct UsualNow: Decodable, Sendable, Equatable {
   /// The station-local hour, 0 to 23.
   let hour: Int
   let deltaF: Int
-}
-
-/// The rain event still under way, open in the Event Catalog.
-struct ActiveRainEvent: Decodable, Sendable, Equatable {
-  let startMs: Int64
-  /// Its rain so far: the live `eventrainin`.
-  let totalIn: Double
 }
 
 /// Last rain and the now story. Outside the story (last rain over 3 hours before the build)

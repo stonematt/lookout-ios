@@ -25,7 +25,6 @@ struct RainTileTests {
 
   @Test func decodesTheOpenEventAndItsCurve() throws {
     let snapshot = try snapshot("live/dashboard.json")
-    #expect(snapshot.activeRainEvent?.totalIn == 0.24)
     #expect(snapshot.rainNow.raining == false)
     #expect(snapshot.rainNow.lastRainMs == 1_796_874_900_000)
     #expect(snapshot.rainNow.eventTotalIn == 0.24)
@@ -37,7 +36,6 @@ struct RainTileTests {
 
   @Test func decodesASnapshotWithNoEvent() throws {
     let snapshot = try snapshot("golden/snapshots/dry.dashboard.json")
-    #expect(snapshot.activeRainEvent == nil)
     #expect(snapshot.rainEvents.openCurve == nil)
     #expect(snapshot.rainNow.eventTotalIn == nil)
     #expect(snapshot.rainNow.lastRainMs == 1_763_398_500_000)
@@ -76,6 +74,7 @@ struct RainTileTests {
     let content = RainTileContent(snapshot: try snapshot("golden/snapshots/dry.dashboard.json"))
     #expect(content.kicker == "Rain")
     #expect(content.eventTotal == Format.missing)
+    #expect(content.lastRainLabel == "last rain")
     #expect(content.lastRain == "Nov 17, 8:55 am")
     #expect(content.curve == nil)
   }
@@ -89,6 +88,33 @@ struct RainTileTests {
     let content = RainTileContent(snapshot: try SnapshotDecoder.dashboard(from: data))
     #expect(content.lastRainLabel == "last rain")
     #expect(content.lastRain == Format.missing)
+  }
+
+  @Test func breaksTheLineAtAReadingWithNoValue() throws {
+    let data = try Fixtures.data("live/dashboard.json") { document in
+      var events = document["rain_events"] as! [String: Any]
+      var curve = events["open_curve"] as! [String: Any]
+      var eventIn = curve["event_in"] as! [Any]
+      eventIn[10] = NSNull()
+      curve["event_in"] = eventIn
+      events["open_curve"] = curve
+      document["rain_events"] = events
+    }
+    let content = RainTileContent(snapshot: try SnapshotDecoder.dashboard(from: data))
+    let curve = try #require(content.curve)
+    #expect(curve.count == 184, "the missing reading is not drawn")
+    #expect(curve[9].segment != curve[10].segment, "and the line does not bridge it")
+  }
+
+  @Test func keepsLastRainMissingInAnUnknownTimeZone() throws {
+    let data = try Fixtures.data("live/dashboard.json") { document in
+      var station = document["station"] as! [String: Any]
+      station["tz"] = "Not/AZone"
+      document["station"] = station
+    }
+    let content = RainTileContent(snapshot: try SnapshotDecoder.dashboard(from: data))
+    #expect(content.lastRain == Format.missing)
+    #expect(content.stationHour(Date(snapshotMs: 1_796_885_340_000)) == nil)
   }
 
   @Test(arguments: [

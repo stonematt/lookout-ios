@@ -1,16 +1,16 @@
 import Charts
 import SwiftUI
 
-/// What the rain tile draws, read from the snapshot's `rain_now`, `active_rain_event` and the
-/// open event's curve. It formats values and chooses none (ADR-0002).
+/// What the rain tile draws, read from the snapshot's `rain_now` and the open event's curve
+/// (`rain_events.open_curve`). It formats values and chooses none (ADR-0002).
 struct RainTileContent: Equatable {
   /// One reading of the open event's curve.
   struct CurvePoint: Equatable {
     let date: Date
     /// The event rain so far at this reading.
     let inches: Double
-    /// The run of readings this one belongs to: a gap over 10 minutes starts a new run, so the
-    /// line never bridges a gap.
+    /// The run of readings this one belongs to: a gap over 10 minutes, or a reading with no
+    /// value, starts a new run, so the line never bridges what is missing.
     let segment: Int
   }
 
@@ -18,31 +18,34 @@ struct RainTileContent: Equatable {
   let kicker: String
   /// The current event's rain, or missing outside the now story.
   let eventTotal: String
-  /// `rain stopped` when Lookout says it is not raining, `last rain` while it is.
+  /// `rain stopped` for an event in the now story that is no longer raining; `last rain` while
+  /// it rains and outside the story.
   let lastRainLabel: String
   let lastRain: String
   /// The open event's accumulation, oldest first; nil when no event is open. The last point is
   /// the now dot.
   let curve: [CurvePoint]?
-  /// The station's time zone, for the curve's axis.
-  let timeZone: TimeZone
+  /// The station's time zone; nil when the snapshot names one the device does not know.
+  let timeZone: TimeZone?
 
   init(snapshot: DashboardSnapshot) {
     let rain = snapshot.rainNow
+    let timeZone = TimeZone(identifier: snapshot.station.tz)
+    self.timeZone = timeZone
     kicker = rain.raining ? "Raining" : "Rain"
     eventTotal = Format.inches(rain.eventTotalIn)
-    lastRainLabel = rain.raining || rain.lastRainMs == nil ? "last rain" : "rain stopped"
-    lastRain = Format.stationTime(
-      rain.lastRainMs, timeZone: snapshot.station.tz, builtAtMs: snapshot.builtAtMs)
-    timeZone = TimeZone(identifier: snapshot.station.tz) ?? .current
+    lastRainLabel = !rain.raining && rain.eventStartMs != nil ? "rain stopped" : "last rain"
+    lastRain =
+      timeZone.map {
+        Format.stationTime(rain.lastRainMs, in: $0, builtAtMs: snapshot.builtAtMs)
+      } ?? Format.missing
     curve = snapshot.rainEvents.openCurve.map(Self.points)
   }
 
-  /// A date's station-local hour, 0 to 23, for the curve's axis labels.
-  func stationHour(_ date: Date) -> Int {
-    var calendar = Calendar(identifier: .gregorian)
-    calendar.timeZone = timeZone
-    return calendar.component(.hour, from: date)
+  /// A date's station-local hour, 0 to 23, for the curve's axis labels; nil without a known
+  /// time zone.
+  func stationHour(_ date: Date) -> Int? {
+    timeZone.map { Calendar.station($0).component(.hour, from: date) }
   }
 
   private static func points(_ curve: EventCurve) -> [CurvePoint] {
@@ -50,7 +53,10 @@ struct RainTileContent: Equatable {
     var points: [CurvePoint] = []
     for index in curve.tMs.indices {
       if index < curve.gapMinutes.count, curve.gapMinutes[index] != nil { segment += 1 }
-      guard index < curve.eventIn.count, let inches = curve.eventIn[index] else { continue }
+      guard index < curve.eventIn.count, let inches = curve.eventIn[index] else {
+        segment += 1
+        continue
+      }
       points.append(
         CurvePoint(date: Date(snapshotMs: curve.tMs[index]), inches: inches, segment: segment))
     }
@@ -132,8 +138,8 @@ struct RainTile: View {
       AxisMarks(values: .automatic(desiredCount: 3)) { value in
         AxisGridLine().foregroundStyle(Color.token(.rule))
         AxisValueLabel {
-          if let date = value.as(Date.self) {
-            Text(Format.hour(content.stationHour(date)))
+          if let date = value.as(Date.self), let hour = content.stationHour(date) {
+            Text(Format.hour(hour))
           }
         }
         .foregroundStyle(Color.token(.ink3))
@@ -144,13 +150,13 @@ struct RainTile: View {
         AxisGridLine().foregroundStyle(Color.token(.rule))
         AxisValueLabel {
           if let inches = value.as(Double.self) {
-            Text(String(format: "%.2f", inches))
+            Text(Format.inchesNumber(inches))
           }
         }
         .foregroundStyle(Color.token(.ink3))
       }
     }
-    .environment(\.timeZone, content.timeZone)
+    .environment(\.timeZone, content.timeZone ?? .gmt)
     .frame(height: min(chartHeight, 180))
     // Past this size the axis labels collide; the stats above carry the same values in full size.
     .dynamicTypeSize(...DynamicTypeSize.accessibility1)
