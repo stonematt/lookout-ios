@@ -1,0 +1,34 @@
+import SwiftUI
+
+@main
+struct LookoutApp: App {
+  @State private var model = AppModel(server: LookoutApp.server())
+
+  var body: some Scene {
+    WindowGroup {
+      // Unit tests run inside this app as their host. The host draws nothing there, so the tests
+      // never read the network through it.
+      if LookoutApp.isTestHost {
+        Color.clear
+      } else {
+        OverviewView(model: model)
+      }
+    }
+  }
+
+  private static let isTestHost =
+    ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+
+  /// The server the app reads: the default Lookout server, or in a DEBUG build, the snapshot
+  /// copies named by the launch argument `-LookoutFixtures <directory>`.
+  private static func server() -> LookoutServer {
+    #if DEBUG
+      if let path = UserDefaults.standard.string(forKey: "LookoutFixtures"),
+        let transport = try? FixtureTransport(directory: URL(filePath: path))
+      {
+        return LookoutServer(transport: transport)
+      }
+    #endif
+    return LookoutServer()
+  }
+}
