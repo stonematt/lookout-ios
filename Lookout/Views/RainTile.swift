@@ -38,6 +38,13 @@ struct RainTileContent: Equatable {
     curve = snapshot.rainEvents.openCurve.map(Self.points)
   }
 
+  /// A date's station-local hour, 0 to 23, for the curve's axis labels.
+  func stationHour(_ date: Date) -> Int {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = timeZone
+    return calendar.component(.hour, from: date)
+  }
+
   private static func points(_ curve: EventCurve) -> [CurvePoint] {
     var segment = 0
     var points: [CurvePoint] = []
@@ -55,6 +62,8 @@ struct RainTileContent: Equatable {
 /// accumulation curve ending in the now dot. It draws what the snapshot says and decides nothing.
 struct RainTile: View {
   private let content: RainTileContent
+  /// The chart grows with the text so its axis labels keep their room at large sizes.
+  @ScaledMetric(relativeTo: .caption) private var chartHeight: CGFloat = 120
 
   init(snapshot: DashboardSnapshot) {
     content = RainTileContent(snapshot: snapshot)
@@ -120,10 +129,14 @@ struct RainTile: View {
       }
     }
     .chartXAxis {
-      AxisMarks(values: .automatic(desiredCount: 3)) { _ in
+      AxisMarks(values: .automatic(desiredCount: 3)) { value in
         AxisGridLine().foregroundStyle(Color.token(.rule))
-        AxisValueLabel(format: .dateTime.hour())
-          .foregroundStyle(Color.token(.ink3))
+        AxisValueLabel {
+          if let date = value.as(Date.self) {
+            Text(Format.hour(content.stationHour(date)))
+          }
+        }
+        .foregroundStyle(Color.token(.ink3))
       }
     }
     .chartYAxis {
@@ -138,7 +151,9 @@ struct RainTile: View {
       }
     }
     .environment(\.timeZone, content.timeZone)
-    .frame(height: 120)
+    .frame(height: min(chartHeight, 180))
+    // Past this size the axis labels collide; the stats above carry the same values in full size.
+    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     .accessibilityElement(children: .ignore)
     .accessibilityLabel("Event rain over time, \(content.eventTotal) so far")
   }

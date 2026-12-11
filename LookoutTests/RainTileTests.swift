@@ -53,6 +53,7 @@ struct RainTileTests {
     #expect(curve.last?.inches == 0.24)
     #expect(curve.last?.date == Date(snapshotMs: 1_796_885_340_000))
     #expect(Set(curve.map(\.segment)).count == 2, "the one gap over 10 minutes breaks the line")
+    #expect(content.stationHour(curve.last!.date) == 22, "the axis reads station-local hours")
   }
 
   @Test func showsTheOpenEventWhileRaining() throws {
