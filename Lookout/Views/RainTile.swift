@@ -150,9 +150,11 @@ struct RainTile: View {
       (typeSize.isAccessibilitySize
         ? AnyLayout(VStackLayout(alignment: .leading, spacing: .token(.s3)))
         : AnyLayout(HStackLayout(alignment: .top, spacing: .token(.s4)))) { stats }
-      if let slots = content.slots, let first = slots.first, let last = slots.last {
+      if let slots = content.slots, let first = slots.first, let last = slots.last,
+        let audioGraph = content.chartDescriptor()
+      {
         VStack(alignment: .leading, spacing: .token(.s1)) {
-          chart(from: first.start, to: last.end)
+          chart(from: first.start, to: last.end, audioGraph: audioGraph)
           legend
         }
       }
@@ -206,7 +208,7 @@ struct RainTile: View {
   /// The most the chart grows to with the text.
   private static let chartMaxHeight: CGFloat = 170
 
-  private func chart(from start: Date, to end: Date) -> some View {
+  private func chart(from start: Date, to end: Date, audioGraph: AXChartDescriptor) -> some View {
     let barScale = max(Self.barFloorIn, content.bars.compactMap(\.rainIn).max() ?? 0)
     let totalScale = max(Self.totalFloorIn, content.line.compactMap(\.totalIn).max() ?? 0)
     let middle = start.addingTimeInterval(end.timeIntervalSince(start) / 2)
@@ -239,7 +241,7 @@ struct RainTile: View {
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(content.chartDescription ?? "")
     .accessibilityValue("\(content.spokenEventTotal) event total")
-    .accessibilityChartDescriptor(RainChartDescriptor(content: content))
+    .accessibilityChartDescriptor(AudioGraph(descriptor: audioGraph))
   }
 
   /// Rain each 5 minutes: a bar for each slot that rained, none for a slot with no reading.
@@ -337,19 +339,5 @@ struct RainTile: View {
         .lexend(.label, relativeTo: .caption)
         .foregroundStyle(Color.token(.ink3))
     }
-  }
-}
-
-/// Hands the rain tile's audio graph to SwiftUI.
-private struct RainChartDescriptor: AXChartDescriptorRepresentable {
-  let content: RainTileContent
-
-  func makeChartDescriptor() -> AXChartDescriptor {
-    content.chartDescriptor()
-      ?? AXChartDescriptor(
-        title: nil, summary: nil,
-        xAxis: AXNumericDataAxisDescriptor(
-          title: "Time", range: 0...1, gridlinePositions: [], valueDescriptionProvider: { _ in "" }),
-        yAxis: nil, additionalAxes: [], series: [])
   }
 }

@@ -220,7 +220,7 @@ private struct TodayChart: View {
     .accessibilityElement(children: .ignore)
     .accessibilityLabel("Today against the usual band")
     .accessibilityValue(zoom.now.map { "now \(Format.spokenDegrees($0))" } ?? "")
-    .accessibilityChartDescriptor(TodayChartDescriptor(zoom: zoom))
+    .accessibilityChartDescriptor(AudioGraph(descriptor: zoom.todayChartDescriptor()))
   }
 
   /// The median draws in the median token over the band. Without a middle half it has no band
@@ -228,13 +228,6 @@ private struct TodayChart: View {
   private var medianColor: Color {
     zoom.bandHasMiddleHalf ? .token(.median) : .token(.ink2)
   }
-}
-
-/// Hands today's audio graph to SwiftUI.
-private struct TodayChartDescriptor: AXChartDescriptorRepresentable {
-  let zoom: TemperatureZoom
-
-  func makeChartDescriptor() -> AXChartDescriptor { zoom.todayChartDescriptor() }
 }
 
 /// Each window's low to high with its middle half, the usual range and the Full history, one row

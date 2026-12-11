@@ -21,6 +21,8 @@ struct SpokenTests {
   @Test func saysAMissingValueIsMissing() {
     #expect(Format.spokenDegrees(nil) == "missing")
     #expect(Format.spokenInches(nil) == "missing")
+    #expect(Format.spokenDegrees(.nan) == "missing")
+    #expect(TemperatureZoom.spokenTime(.infinity) == "missing")
   }
 
   @Test func saysNowAgainstUsualInDegrees() {
@@ -40,7 +42,7 @@ struct SpokenTests {
     #expect(DataAge.spokenDuration(60 * 60_000) == "1 hour")
     #expect(DataAge.spokenDuration(65 * 60_000) == "1 hour 5 minutes")
     #expect(DataAge.spokenDuration((2 * 24 + 3) * 3_600_000) == "2 days 3 hours")
-    #expect(DataAge.spokenDuration(24 * 3_600_000) == "1 day 0 hours")
+    #expect(DataAge.spokenDuration(24 * 3_600_000) == "1 day")
   }
 
   @Test func saysTheAgeOfTheNewestReading() {
@@ -138,7 +140,10 @@ struct TemperatureZoomSpokenTests {
   @Test func graphsTodayAgainstTheUsualBand() throws {
     let zoom = try zoom()
     let chart = zoom.todayChartDescriptor()
-    #expect(chart.series.map(\.name) == ["today", "usual median", "usual low", "usual high"])
+    #expect(
+      chart.series.map(\.name) == [
+        "today", "usual median", "usual band, lower edge", "usual band, upper edge",
+      ])
     #expect(chart.series[0].dataPoints.count == zoom.today.count)
     let degrees = try #require(chart.yAxis as? AXNumericDataAxisDescriptor)
     #expect(degrees.valueDescriptionProvider(52.4) == "52 degrees")

@@ -2,8 +2,8 @@ import Accessibility
 import Foundation
 
 extension TemperatureZoom {
-  /// Today's chart as an audio graph for VoiceOver: today's line, the usual median and the usual
-  /// band's edges, in degrees by station-local time. The chart draws hundreds of marks, so VoiceOver
+  /// Today's chart as an audio graph for VoiceOver: today's line, the usual median and the edges
+  /// of the usual band, in degrees by station-local time. The chart draws hundreds of marks, so VoiceOver
   /// reads it as one element with this graph rather than a stop for each mark.
   func todayChartDescriptor() -> AXChartDescriptor {
     let values =
@@ -22,9 +22,13 @@ extension TemperatureZoom {
       line("usual median", band.compactMap { h in h.median.map { AXDataPoint(x: h.x, y: $0) } }))
     if bandHasMiddleHalf {
       series.append(
-        line("usual low", band.compactMap { h in h.q1.map { AXDataPoint(x: h.x, y: $0) } }))
+        line(
+          "usual band, lower edge", band.compactMap { h in h.q1.map { AXDataPoint(x: h.x, y: $0) } }
+        ))
       series.append(
-        line("usual high", band.compactMap { h in h.q3.map { AXDataPoint(x: h.x, y: $0) } }))
+        line(
+          "usual band, upper edge", band.compactMap { h in h.q3.map { AXDataPoint(x: h.x, y: $0) } }
+        ))
     }
     return AXChartDescriptor(
       title: "Today against the usual band", summary: bandLabel, xAxis: hours, yAxis: degrees,
@@ -33,6 +37,7 @@ extension TemperatureZoom {
 
   /// Hours since local midnight as a clock time: `midnight`, `1:15 pm`, `noon`.
   static func spokenTime(_ hours: Double) -> String {
+    guard hours.isFinite else { return Format.spokenMissing }
     let minutes = Int((hours * 60).rounded())
     let hour = minutes / 60 % 24
     let minute = minutes % 60

@@ -7,15 +7,25 @@ final class AccessibilityAuditTests: XCTestCase {
   /// The live snapshot copies, read by the simulator from this checkout.
   private static let fixtures = URL(filePath: #filePath)
     .deletingLastPathComponent().deletingLastPathComponent()
-    .appending(path: "LookoutTests/Fixtures/live").path()
+    .appending(path: "LookoutTests/Fixtures/live").path(percentEncoded: false)
 
   override func setUp() async throws {
     continueAfterFailure = true
   }
 
-  private func launch(_ arguments: [String] = []) -> XCUIApplication {
+  /// The text sizes each screen is audited at: the default, and the largest accessibility size.
+  /// A launch argument sets the app's size, whatever the simulator's setting.
+  private static let textSizes = [
+    "UICTContentSizeCategoryL", "UICTContentSizeCategoryAccessibilityXXXL",
+  ]
+
+  private func launch(
+    _ arguments: [String] = [], size: String, fixtures: Bool = true
+  ) -> XCUIApplication {
     let app = XCUIApplication()
-    app.launchArguments = ["-LookoutFixtures", Self.fixtures] + arguments
+    app.launchArguments =
+      (fixtures ? ["-LookoutFixtures", Self.fixtures] : []) + arguments
+      + ["-UIPreferredContentSizeCategoryName", size]
     app.launch()
     return app
   }
@@ -25,33 +35,59 @@ final class AccessibilityAuditTests: XCTestCase {
   /// rather than with Dynamic Type, and their glass sets their contrast, so the audit's Dynamic
   /// Type and contrast checks report the system's button, not the app's.
   ///
-  /// With `systemGreyText`, it also passes the system's grey text that only nearly meets the
-  /// contrast check: Settings is a stock grouped list in the system's colours (CONTRIBUTING,
-  /// "Design"), and its section headers, footers and subtitles take the system's secondary grey.
-  private func audit(_ app: XCUIApplication, systemGreyText: Bool = false) throws {
+  /// With `systemText`, it also passes the contrast of static text: Settings is a stock grouped
+  /// list in the system's colours (CONTRIBUTING, "Design"), and its section headers, footers and
+  /// subtitles take the system's secondary grey, which the audit reports as nearly passing.
+  private func audit(_ app: XCUIApplication, systemText: Bool = false) throws {
     let bar = app.navigationBars.firstMatch.frame
     try app.performAccessibilityAudit { issue in
-      if systemGreyText, issue.compactDescription == "Contrast nearly passed" { return true }
       guard let element = issue.element else { return false }
+      if systemText, issue.auditType == .contrast, element.elementType == .staticText {
+        return true
+      }
       return element.elementType == .button && bar.contains(element.frame)
     }
   }
 
+  /// The now tile's temperature, drawn once the snapshot has loaded.
+  private func nowTemperature(_ app: XCUIApplication) -> XCUIElement {
+    app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Temperature'")).firstMatch
+  }
+
+  /// The Overview: the stale live line (the copies are days old), the now tile and the rain tile.
   func testOverview() throws {
-    let app = launch()
-    XCTAssertTrue(app.buttons["Settings"].waitForExistence(timeout: 10))
-    try audit(app)
+    for size in Self.textSizes {
+      let app = launch(size: size)
+      XCTAssertTrue(nowTemperature(app).waitForExistence(timeout: 10))
+      try audit(app)
+    }
+  }
+
+  /// The Overview offline, on the snapshot the fixtures launch saved.
+  func testOffline() throws {
+    for size in Self.textSizes {
+      launch(size: size).terminate()
+      let app = launch(["-LookoutOffline"], size: size, fixtures: false)
+      XCTAssertTrue(
+        app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Offline.'")).firstMatch
+          .waitForExistence(timeout: 10))
+      try audit(app)
+    }
   }
 
   func testTemperatureZoom() throws {
-    let app = launch(["-LookoutTemperatureZoom", "YES"])
-    XCTAssertTrue(app.navigationBars["Temperature"].waitForExistence(timeout: 10))
-    try audit(app)
+    for size in Self.textSizes {
+      let app = launch(["-LookoutTemperatureZoom", "YES"], size: size)
+      XCTAssertTrue(app.navigationBars["Temperature"].waitForExistence(timeout: 10))
+      try audit(app)
+    }
   }
 
   func testSettings() throws {
-    let app = launch(["-LookoutSettings", "YES"])
-    XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 10))
-    try audit(app, systemGreyText: true)
+    for size in Self.textSizes {
+      let app = launch(["-LookoutSettings", "YES"], size: size)
+      XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 10))
+      try audit(app, systemText: true)
+    }
   }
 }

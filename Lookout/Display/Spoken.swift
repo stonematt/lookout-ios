@@ -9,14 +9,14 @@ extension Format {
 
   /// A temperature in whole degrees: `52 degrees`, `minus 3 degrees`, `1 degree`.
   static func spokenDegrees(_ value: Double?) -> String {
-    guard let value else { return spokenMissing }
+    guard let value, value.isFinite else { return spokenMissing }
     let whole = Int(value.rounded())
     return (whole < 0 ? "minus " : "") + plural(abs(whole), "degree")
   }
 
   /// A rain amount in inches with two decimals: `0.25 inches`.
   static func spokenInches(_ value: Double?) -> String {
-    guard let value else { return spokenMissing }
+    guard let value, value.isFinite else { return spokenMissing }
     return String(format: "%.2f inches", value)
   }
 
@@ -44,7 +44,8 @@ extension DataAge {
     return isStale ? "Stale: \(duration) old" : "\(duration) ago"
   }
 
-  /// A duration as `duration(_:)` writes it, in words: `under 1 minute`, `1 hour 5 minutes`.
+  /// A duration as `duration(_:)` writes it, in words: `under 1 minute`, `1 hour 5 minutes`,
+  /// `1 day` (a zero part is left unsaid).
   static func spokenDuration(_ ms: Int64) -> String {
     let minutes = Int(max(0, ms) / 60_000)
     if minutes < 1 { return "under 1 minute" }
@@ -55,6 +56,7 @@ extension DataAge {
         ? Format.plural(hours, "hour")
         : "\(Format.plural(hours, "hour")) \(Format.plural(minutes % 60, "minute"))"
     }
-    return "\(Format.plural(hours / 24, "day")) \(Format.plural(hours % 24, "hour"))"
+    let days = Format.plural(hours / 24, "day")
+    return hours % 24 == 0 ? days : "\(days) \(Format.plural(hours % 24, "hour"))"
   }
 }
