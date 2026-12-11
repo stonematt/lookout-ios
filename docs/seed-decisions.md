@@ -2,6 +2,8 @@
 
 Decided by Matt with the Lookout product lead on 2026-12-09. These are the starting point for this repo. Turn each into a glossary term, an ADR or a spec as the work reaches it; until then this file is the record.
 
+Recorded so far: decision 1 is ADR-0001, 2 is ADR-0003, 3 is ADR-0002 and 4 is ADR-0004 (in `docs/adr/`). The app's terms are in `GLOSSARY.md`.
+
 ## What this is
 
 A native iOS app for Lookout: one universal app for iPhone and iPad, with Home Screen and Lock Screen widgets and, later, Live Activities. The goal is the best Apple experience, not a wrapper around the web site.
