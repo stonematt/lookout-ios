@@ -1,0 +1,145 @@
+import Charts
+import SwiftUI
+
+/// What the rain tile draws, read from the snapshot's `rain_now`, `active_rain_event` and the
+/// open event's curve. It formats values and chooses none (ADR-0002).
+struct RainTileContent: Equatable {
+  /// One reading of the open event's curve.
+  struct CurvePoint: Equatable {
+    let date: Date
+    /// The event rain so far at this reading.
+    let inches: Double
+    /// The run of readings this one belongs to: a gap over 10 minutes starts a new run, so the
+    /// line never bridges a gap.
+    let segment: Int
+  }
+
+  /// `Raining` while Lookout says it is raining, else `Rain`.
+  let kicker: String
+  /// The current event's rain, or missing outside the now story.
+  let eventTotal: String
+  /// `rain stopped` when Lookout says it is not raining, `last rain` while it is.
+  let lastRainLabel: String
+  let lastRain: String
+  /// The open event's accumulation, oldest first; nil when no event is open. The last point is
+  /// the now dot.
+  let curve: [CurvePoint]?
+  /// The station's time zone, for the curve's axis.
+  let timeZone: TimeZone
+
+  init(snapshot: DashboardSnapshot) {
+    let rain = snapshot.rainNow
+    kicker = rain.raining ? "Raining" : "Rain"
+    eventTotal = Format.inches(rain.eventTotalIn)
+    lastRainLabel = rain.raining || rain.lastRainMs == nil ? "last rain" : "rain stopped"
+    lastRain = Format.stationTime(
+      rain.lastRainMs, timeZone: snapshot.station.tz, builtAtMs: snapshot.builtAtMs)
+    timeZone = TimeZone(identifier: snapshot.station.tz) ?? .current
+    curve = snapshot.rainEvents.openCurve.map(Self.points)
+  }
+
+  private static func points(_ curve: EventCurve) -> [CurvePoint] {
+    var segment = 0
+    var points: [CurvePoint] = []
+    for index in curve.tMs.indices {
+      if index < curve.gapMinutes.count, curve.gapMinutes[index] != nil { segment += 1 }
+      guard index < curve.eventIn.count, let inches = curve.eventIn[index] else { continue }
+      points.append(
+        CurvePoint(date: Date(snapshotMs: curve.tMs[index]), inches: inches, segment: segment))
+    }
+    return points
+  }
+}
+
+/// The rain tile on the Overview: the event total, when rain stopped, and the open event's
+/// accumulation curve ending in the now dot. It draws what the snapshot says and decides nothing.
+struct RainTile: View {
+  private let content: RainTileContent
+
+  init(snapshot: DashboardSnapshot) {
+    content = RainTileContent(snapshot: snapshot)
+  }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .token(.s3)) {
+      Text(content.kicker)
+        .lexend(.kicker, relativeTo: .subheadline)
+        .foregroundStyle(Color.token(.ink2))
+      ViewThatFits(in: .horizontal) {
+        HStack(alignment: .top, spacing: .token(.s4)) { stats }
+        VStack(alignment: .leading, spacing: .token(.s3)) { stats }
+      }
+      if let curve = content.curve, !curve.isEmpty {
+        chart(curve)
+      }
+    }
+    .padding(.token(.tilePadPhone))
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .background(
+      Color.token(.tile),
+      in: RoundedRectangle(cornerRadius: .token(.radiusTilePhone), style: .continuous))
+  }
+
+  @ViewBuilder
+  private var stats: some View {
+    stat(content.eventTotal, label: "event total")
+    stat(content.lastRain, label: content.lastRainLabel)
+  }
+
+  private func stat(_ value: String, label: String) -> some View {
+    VStack(alignment: .leading, spacing: 0) {
+      Text(value)
+        .lexend(.statPhone)
+        .foregroundStyle(Color.token(.ink))
+      Text(label)
+        .lexend(.label, relativeTo: .caption)
+        .foregroundStyle(Color.token(.ink3))
+    }
+    .accessibilityElement(children: .combine)
+  }
+
+  private func chart(_ curve: [RainTileContent.CurvePoint]) -> some View {
+    Chart {
+      ForEach(Array(curve.enumerated()), id: \.offset) { _, point in
+        LineMark(
+          x: .value("Time", point.date),
+          y: .value("Event rain", point.inches),
+          series: .value("Run", point.segment)
+        )
+        .foregroundStyle(Color.token(.rainLine))
+        .lineStyle(StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
+      }
+      if let now = curve.last {
+        // The tile-coloured ring the board draws around the now dot.
+        PointMark(x: .value("Time", now.date), y: .value("Event rain", now.inches))
+          .symbolSize(180)
+          .foregroundStyle(Color.token(.tile))
+        PointMark(x: .value("Time", now.date), y: .value("Event rain", now.inches))
+          .symbolSize(90)
+          .foregroundStyle(Color.token(.now))
+      }
+    }
+    .chartXAxis {
+      AxisMarks(values: .automatic(desiredCount: 3)) { _ in
+        AxisGridLine().foregroundStyle(Color.token(.rule))
+        AxisValueLabel(format: .dateTime.hour())
+          .foregroundStyle(Color.token(.ink3))
+      }
+    }
+    .chartYAxis {
+      AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) { value in
+        AxisGridLine().foregroundStyle(Color.token(.rule))
+        AxisValueLabel {
+          if let inches = value.as(Double.self) {
+            Text(String(format: "%.2f", inches))
+          }
+        }
+        .foregroundStyle(Color.token(.ink3))
+      }
+    }
+    .environment(\.timeZone, content.timeZone)
+    .frame(height: 120)
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel("Event rain over time, \(content.eventTotal) so far")
+  }
+}

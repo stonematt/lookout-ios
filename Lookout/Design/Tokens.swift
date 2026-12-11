@@ -93,6 +93,8 @@ enum ColorToken: String, CaseIterable, Sendable {
   case ink3 = "ink-3"
   case inkOnNow = "ink-on-now"
   case now
+  case rainLine = "rain-line"
+  case rule
 }
 
 /// The type tokens the app uses, by their name in tokens.json.

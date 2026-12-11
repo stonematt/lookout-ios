@@ -11,6 +11,12 @@ struct DashboardSnapshot: Decodable, Sendable, Equatable {
   let observedAtMs: Int64?
   let current: Current
   let temperatureContext: TemperatureContext
+  /// The rain event still under way; null when no event is open. The one "raining now" decision.
+  let activeRainEvent: ActiveRainEvent?
+  /// Last rain and the now story (Lookout ADR-0011).
+  let rainNow: RainNow
+  /// The Rain Events tab; the app reads only the open event's curve.
+  let rainEvents: RainEvents
 }
 
 /// The station a snapshot is for.
@@ -63,4 +69,42 @@ struct UsualNow: Decodable, Sendable, Equatable {
   /// The station-local hour, 0 to 23.
   let hour: Int
   let deltaF: Int
+}
+
+/// The rain event still under way, open in the Event Catalog.
+struct ActiveRainEvent: Decodable, Sendable, Equatable {
+  let startMs: Int64
+  /// Its rain so far: the live `eventrainin`.
+  let totalIn: Double
+}
+
+/// Last rain and the now story. Outside the story (last rain over 3 hours before the build)
+/// `raining` is false and the event values are null.
+struct RainNow: Decodable, Sendable, Equatable {
+  /// Last rain: the newest gauge tip; null when no reading shows one.
+  let lastRainMs: Int64?
+  /// Whether last rain is within 30 minutes of the build, as Lookout decided it.
+  let raining: Bool
+  /// The current event's start: the live event, else the newest ended event that holds last rain.
+  let eventStartMs: Int64?
+  /// That event's rain; null when `eventStartMs` is.
+  let eventTotalIn: Double?
+}
+
+/// The Rain Events tab. Only the open event's curve is decoded.
+struct RainEvents: Decodable, Sendable, Equatable {
+  /// The curve of the live event; null when no event is live.
+  let openCurve: EventCurve?
+}
+
+/// One event's readings as parallel arrays, oldest first.
+struct EventCurve: Decodable, Sendable, Equatable {
+  let startMs: Int64
+  /// Its end, or the newest reading while it is open.
+  let endMs: Int64
+  let tMs: [Int64]
+  /// The event rain so far at each reading; null where it is not known.
+  let eventIn: [Double?]
+  /// The gap before a reading when over 10 minutes, else null.
+  let gapMinutes: [Double?]
 }
