@@ -17,7 +17,7 @@ The app targets iOS 18 on iPhone. Its placeholder bundle id (`APP_BUNDLE_ID`) an
 - `Lookout/Server/`: the only network code. `Transport` is the seam; `LookoutServer` builds the paths.
 - `Lookout/Snapshot/`: `SnapshotDecoder` and the decoded types. The only code that reads raw JSON.
 - `Lookout/App/`: the app entry, `AppModel` (the app's state), and the stores it keeps between launches: `ServerListStore` (the server list and the open server), `StationChoiceStore` (the last station per server) and `SnapshotStore` (the last station index and snapshots per server, saved as sent and read back through `SnapshotDecoder`). `ServerAddress` turns a typed address into a server's base URL (HTTPS only).
-- `Lookout/Views/`: views that draw decoded values. `Lookout/Display/Format.swift` formats them; `Lookout/Display/DataAge.swift` words the age of the newest reading and holds the stale limit. `Lookout/Display/Spoken.swift` words the same values for VoiceOver.
+- `Lookout/Views/`: views that draw decoded values. `Lookout/Display/Format.swift` formats them; `Lookout/Display/StationTime.swift` turns snapshot timestamps into dates and station-local times, and holds the one rule for a time zone the device does not know (the time shows as missing); `Lookout/Display/DataAge.swift` words the age of the newest reading and holds the stale limit. `Lookout/Display/Spoken.swift` words the same values for VoiceOver.
 - `Lookout/Design/`: `Tokens` (from `Resources/tokens.json`) and `Lexend`.
 - `LookoutTests/Fixtures/`: the checked-in copies of Lookout's documents (below).
 - `LookoutUITests/`: Xcode's accessibility audit over the Overview, the temperature zoom and Settings, launched on the live snapshot copies. It runs with the unit tests, in CI too.
@@ -169,6 +169,7 @@ Few, deep modules, in the `codebase-design` vocabulary:
 - A chart is one accessibility element with a label, a value and an audio graph (`accessibilityChartDescriptor`) of the snapshot's own values, not a stop for each mark.
 - A chart's axis text may stop growing at `accessibility1` when its numbers are also on screen in full size; nothing else caps Dynamic Type.
 - Lay out numbers that move at large text sizes with one `AnyLayout` that changes axis on `dynamicTypeSize.isAccessibilitySize`, not `ViewThatFits`: two views swap the elements, and the audit reports the numbers as not scaling.
+  - Exception: the live line (`DataAgeNote`) also stacks while its stale chip shows, at every size, because the time and the chip do not fit side by side at phone width. It is the same one layout, so the elements stay the same.
 - Stale, offline and now carry words or a shape, never colour alone. An animation the app adds is gated on `accessibilityReduceMotion`; today it adds none.
 
 ### iOS conventions

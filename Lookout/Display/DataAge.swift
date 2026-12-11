@@ -45,15 +45,4 @@ struct DataAge: Equatable, Sendable {
     if hours < 24 { return minutes % 60 == 0 ? "\(hours) h" : "\(hours) h \(minutes % 60) m" }
     return "\(hours / 24) d \(hours % 24) h"
   }
-
-  /// When a reading was taken, in the station's time zone: `Thu, Dec 11, 3:05 pm`.
-  static func stamp(_ observedAtMs: Int64, timeZone: TimeZone) -> String {
-    let formatter = DateFormatter()
-    formatter.locale = Locale(identifier: "en_US_POSIX")
-    formatter.timeZone = timeZone
-    formatter.dateFormat = "EEE, MMM d, h:mm a"
-    formatter.amSymbol = "am"
-    formatter.pmSymbol = "pm"
-    return formatter.string(from: Date(timeIntervalSince1970: Double(observedAtMs) / 1000))
-  }
 }

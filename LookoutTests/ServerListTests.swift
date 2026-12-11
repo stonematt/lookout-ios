@@ -61,6 +61,10 @@ struct ServerListTests {
       try await model.add("https://lookout.example.org")
     }
     #expect(model.servers == [LookoutServer.defaultURL])
+    // Spec #3 story 4: the friend sees that the app could not read a station index there.
+    #expect(
+      String(SettingsView.words(for: .unreachable).characters).hasPrefix(
+        "Could not read a station index from this address."))
   }
 
   @Test func aServerThatAnswersWithAnErrorIsNotAdded() async throws {

@@ -389,20 +389,22 @@ extension View {
 /// The windows' numbers, low to high, one row each. A missing window reads as missing.
 private struct WindowValues: View {
   let rows: [TemperatureZoom.Row]
+  @Environment(\.dynamicTypeSize) private var typeSize
 
   var body: some View {
+    // Name and value side by side, or the value under its name at accessibility sizes. One layout
+    // that changes axis, so each number stays the same element as it grows.
+    let stacked = typeSize.isAccessibilitySize
+    let layout =
+      stacked
+      ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+      : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
     VStack(alignment: .leading, spacing: .token(.s2)) {
       ForEach(rows) { row in
-        ViewThatFits(in: .horizontal) {
-          HStack(alignment: .firstTextBaseline) {
-            name(row)
-            Spacer(minLength: .token(.s4))
-            value(row)
-          }
-          VStack(alignment: .leading, spacing: 0) {
-            name(row)
-            value(row)
-          }
+        layout {
+          name(row)
+          if !stacked { Spacer(minLength: .token(.s4)) }
+          value(row)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(row.spokenRange)

@@ -118,6 +118,19 @@ struct TemperatureZoomTests {
     #expect(zoom.nowHour == nil)
   }
 
+  @Test func placesNothingOnTodaysAxisInAZoneTheDeviceDoesNotKnow() throws {
+    let data = try Fixtures.data("live/dashboard.json") { document in
+      var station = document["station"] as! [String: Any]
+      station["tz"] = "Not/AZone"
+      document["station"] = station
+    }
+    let zoom = TemperatureZoom(try SnapshotDecoder.dashboard(from: data))
+    #expect(zoom.nowHour == nil)
+    #expect(zoom.today.isEmpty)
+    // The band is by station hour as Lookout sent it, so it still draws.
+    #expect(zoom.band.count == 24)
+  }
+
   @MainActor
   @Test(arguments: Fixtures.liveDashboards + Fixtures.goldenDashboards)
   func drawsTheZoomFromEverySnapshotCopy(path: String) throws {

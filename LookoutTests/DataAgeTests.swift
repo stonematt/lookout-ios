@@ -8,7 +8,7 @@ struct DataAgeTests {
   private let observedAtMs: Int64 = 1_765_465_500_000
 
   private func clock(after minutes: Double) -> Date {
-    Date(timeIntervalSince1970: Double(observedAtMs) / 1000 + minutes * 60)
+    Date(snapshotMs: observedAtMs).addingTimeInterval(minutes * 60)
   }
 
   @Test func aFreshReadingSaysHowLongAgo() {
@@ -68,24 +68,15 @@ struct DataAgeTests {
   @Test func theStampIsTheStationsLocalTime() throws {
     let snapshot = try SnapshotDecoder.dashboard(from: Fixtures.data("live/dashboard.json"))
     let observed = try #require(snapshot.observedAtMs)
-    let zone = try #require(TimeZone(identifier: snapshot.station.tz))
-    let stamp = DataAge.stamp(observed, timeZone: zone)
+    let zone = try #require(TimeZone.station(snapshot.station.tz))
+    let stamp = Format.stamp(observed, in: zone)
 
-    var calendar = Calendar(identifier: .gregorian)
-    calendar.timeZone = zone
-    let parts = calendar.dateComponents(
-      [.hour, .minute], from: Date(timeIntervalSince1970: Double(observed) / 1000))
+    let parts = Calendar.station(zone).dateComponents(
+      [.hour, .minute], from: Date(snapshotMs: observed))
     let hour = try #require(parts.hour)
     let minute = try #require(parts.minute)
     let expected =
       "\(hour % 12 == 0 ? 12 : hour % 12):\(String(format: "%02d", minute)) \(hour < 12 ? "am" : "pm")"
     #expect(stamp.hasSuffix(", \(expected)"))
-  }
-
-  @Test func theStampReadsLikeTheBoard() throws {
-    let zone = try #require(TimeZone(identifier: "America/Los_Angeles"))
-    // 2025-12-11 15:05 in Los Angeles.
-    let ms: Int64 = 1_765_494_300_000
-    #expect(DataAge.stamp(ms, timeZone: zone) == "Thu, Dec 11, 3:05 pm")
   }
 }

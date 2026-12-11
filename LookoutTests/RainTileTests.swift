@@ -152,7 +152,7 @@ struct RainTileTests {
     }
     let content = RainTileContent(snapshot: try SnapshotDecoder.dashboard(from: data))
     #expect(content.lastRain == Format.missing)
-    #expect(content.clock(Date(snapshotMs: 1_796_874_600_000)) == nil)
+    #expect(content.clock(Date(snapshotMs: 1_796_874_600_000)) == Format.missing)
   }
 
   @Test(arguments: [

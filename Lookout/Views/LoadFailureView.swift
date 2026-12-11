@@ -7,10 +7,10 @@ struct LoadFailureView: View {
   var body: some View {
     VStack(alignment: .leading, spacing: .token(.s2)) {
       Text(title)
-        .font(.headline)
+        .lexend(.findingPhone, relativeTo: .headline)
         .foregroundStyle(Color.token(.ink))
       Text(detail)
-        .font(.body)
+        .lexend(.body)
         .foregroundStyle(Color.token(.ink2))
     }
     .padding(.token(.tilePadPhone))
