@@ -16,6 +16,7 @@ No code yet. Decisions so far: `docs/adr/`, then `docs/seed-decisions.md` for th
 
 ## Workflow
 
+- **Standards**: read `CONTRIBUTING.md` before writing or reviewing Swift. It holds the checks, the test rules and the code standards the review applies.
 - **Branching**: feature (`feat/*`, `fix/*`, `docs/*`) → `dev` → `main`. `dev` is the default branch.
 - **Distribution**: TestFlight while it is built; the release goal is an unlisted App Store listing, so it gets full App Review.
 
