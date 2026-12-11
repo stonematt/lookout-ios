@@ -35,16 +35,15 @@ final class AccessibilityAuditTests: XCTestCase {
   /// rather than with Dynamic Type, and their glass sets their contrast, so the audit's Dynamic
   /// Type and contrast checks report the system's button, not the app's.
   ///
-  /// With `systemText`, it also passes the contrast of static text: Settings is a stock grouped
-  /// list in the system's colours (CONTRIBUTING, "Design"), and its section headers, footers and
-  /// subtitles take the system's secondary grey, which the audit reports as nearly passing.
-  private func audit(_ app: XCUIApplication, systemText: Bool = false) throws {
+  /// With `systemColours`, it also passes every contrast issue: Settings is a stock grouped list
+  /// in the system's colours (CONTRIBUTING, "Design") and the app picks none of them, so its
+  /// contrast is the system's. Its grey headers, footers and subtitles and its glass Done button
+  /// report as failing or nearly passing, differently on each iOS version.
+  private func audit(_ app: XCUIApplication, systemColours: Bool = false) throws {
     let bar = app.navigationBars.firstMatch.frame
     try app.performAccessibilityAudit { issue in
+      if systemColours, issue.auditType == .contrast { return true }
       guard let element = issue.element else { return false }
-      if systemText, issue.auditType == .contrast, element.elementType == .staticText {
-        return true
-      }
       return element.elementType == .button && bar.contains(element.frame)
     }
   }
@@ -87,7 +86,7 @@ final class AccessibilityAuditTests: XCTestCase {
     for size in Self.textSizes {
       let app = launch(["-LookoutSettings", "YES"], size: size)
       XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 10))
-      try audit(app, systemText: true)
+      try audit(app, systemColours: true)
     }
   }
 }
