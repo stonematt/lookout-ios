@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 
 @testable import Lookout
@@ -30,5 +31,16 @@ struct FormatTests {
     #expect(Format.nowDelta(UsualNow(hour: 23, deltaF: -1)) == "−1° on usual for 11 pm")
     #expect(Format.nowDelta(UsualNow(hour: 16, deltaF: 0)) == "at usual for 4 pm")
     #expect(Format.nowDelta(nil) == nil)
+  }
+
+  @Test func namesAServerByItsAddressWithoutTheScheme() {
+    #expect(
+      Format.server(URL(string: "https://lookout.stonecover.com")!) == "lookout.stonecover.com")
+    #expect(Format.server(URL(string: "https://example.org/lookout")!) == "example.org/lookout")
+  }
+
+  @Test func countsStations() {
+    #expect(Format.stations(1) == "1 station")
+    #expect(Format.stations(4) == "4 stations")
   }
 }

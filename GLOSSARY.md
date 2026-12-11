@@ -39,6 +39,14 @@ As Lookout defines them.
 Any reader of the snapshot other than the Lookout web site. The app is the second reader; its needs are why the snapshot contract must hold across releases.
 _Avoid_: consumer, client
 
+**server**:
+One Lookout deployment the app reads, named by its HTTPS base URL (`https://lookout.stonecover.com` by default). Each server has its own station index; the app keeps each server's last station and saved snapshots apart. In code, `LookoutServer`.
+_Avoid_: host, deployment (in code), backend
+
+**server list**:
+The servers a reader added in Settings, in order, with one open. It always holds one server. The station menu's Server submenu and Settings both switch between them.
+_Avoid_: visited servers, accounts
+
 **widget**:
 A Home Screen or Lock Screen widget of the app. It shows the snapshot's widget view.
 _Avoid_: Scriptable widget (that is the older widget tracked in Lookout issue 409)

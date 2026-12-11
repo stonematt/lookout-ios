@@ -39,6 +39,17 @@ enum Format {
     return "\(amount) for \(hour(delta.hour))"
   }
 
+  /// A server as the server list names it: its address without `https://`,
+  /// `lookout.stonecover.com`.
+  static func server(_ url: URL) -> String {
+    (url.host() ?? url.absoluteString) + url.path()
+  }
+
+  /// A count of stations: `1 station`, `4 stations`.
+  static func stations(_ count: Int) -> String {
+    count == 1 ? "1 station" : "\(count) stations"
+  }
+
   /// An integer with a typographic minus sign.
   private static func signedMinus(_ value: Int) -> String {
     value < 0 ? "−\(abs(value))" : "\(value)"

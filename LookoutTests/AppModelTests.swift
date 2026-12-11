@@ -309,9 +309,19 @@ extension SnapshotStore {
   }
 }
 
+extension ServerListStore {
+  /// A fresh install's list, over a defaults suite of its own: tests never touch the app's list.
+  static func fresh() -> ServerListStore {
+    let suite = "ServerListTests.\(UUID().uuidString)"
+    let defaults = UserDefaults(suiteName: suite)!
+    defaults.removePersistentDomain(forName: suite)
+    return ServerListStore(defaults: defaults)
+  }
+}
+
 /// Holds every read until the test releases it, so a test can look at the app before the server
 /// answers.
-private actor Gate {
+actor Gate {
   private var isOpen = false
   private var held: [CheckedContinuation<Void, Never>] = []
   private var watchers: [CheckedContinuation<Void, Never>] = []
@@ -340,7 +350,7 @@ private actor Gate {
 }
 
 /// A server that answers like `inner`, once the gate opens.
-private struct HeldTransport: Transport {
+struct HeldTransport: Transport {
   let inner: FixtureTransport
   let gate: Gate
 

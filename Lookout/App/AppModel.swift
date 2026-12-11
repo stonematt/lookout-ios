@@ -4,7 +4,9 @@ import Observation
 /// The app's state: which server it reads, which station it shows, and the snapshot it loaded.
 /// Views read it; only its methods change it. The station menu (#7) changes the station through
 /// `choose(_:)`. Each read is saved (#9), so a launch or a station choice shows the saved snapshot
-/// at once, and an offline phone keeps showing it. The server list (#10) extends it next.
+/// at once, and an offline phone keeps showing it. Settings and the Server submenu (#10) add,
+/// remove and switch servers through `add(_:)`, `remove(_:)` and `switch(to:)`; each server keeps
+/// its own last station and saved snapshots.
 @MainActor
 @Observable
 final class AppModel {
@@ -16,6 +18,8 @@ final class AppModel {
   }
 
   private(set) var server: LookoutServer
+  /// The servers the reader added, in order. Never empty, and always holds `server`.
+  private(set) var servers: [URL]
   private(set) var stationIndex: StationIndex?
   private(set) var station: Station?
   private(set) var phase: Phase = .loading
@@ -23,18 +27,25 @@ final class AppModel {
   private(set) var isOffline = false
   private let choices: StationChoiceStore
   private let saved: SnapshotStore
-  private var isLoading = false
-  /// Counts the reads started by `load()` and `choose(_:)`. A read applies its result only while
-  /// it is the newest, so a slow read never draws over a station chosen after it began.
+  private let serverList: ServerListStore
+  /// The server a `load()` is running for, so a second load of it waits its turn, while a load
+  /// for the server switched to starts at once.
+  private var loadingServer: URL?
+  /// Counts the reads started by `load()`, `choose(_:)` and `switch(to:)`. A read applies its
+  /// result only while it is the newest, so a slow read never draws over a station or a server
+  /// chosen after it began.
   @ObservationIgnored private var request = 0
 
   init(
     server: LookoutServer, choices: StationChoiceStore = StationChoiceStore(),
-    saved: SnapshotStore = SnapshotStore()
+    saved: SnapshotStore = SnapshotStore(), servers: ServerListStore = ServerListStore()
   ) {
     self.server = server
     self.choices = choices
     self.saved = saved
+    self.serverList = servers
+    let listed = servers.servers
+    self.servers = listed.contains(server.baseURL) ? listed : [server.baseURL] + listed
   }
 
   /// The snapshot on screen, if one loaded.
@@ -47,9 +58,10 @@ final class AppModel {
   /// A snapshot already on screen stays there until the new one arrives. With none on screen, the
   /// saved one shows first, from the saved station index.
   func load() async {
-    guard !isLoading else { return }
-    isLoading = true
-    defer { isLoading = false }
+    let server = self.server
+    guard loadingServer != server.baseURL else { return }
+    loadingServer = server.baseURL
+    defer { if loadingServer == server.baseURL { loadingServer = nil } }
     // The index read takes no turn of its own: a station chosen while it runs keeps the screen,
     // and this load then reads the chosen station.
     var thisRequest = request
@@ -61,6 +73,8 @@ final class AppModel {
     do {
       let read = try await server.stationIndex()
       saved.saveStationIndex(read.document, on: server.baseURL)
+      // A switch to another server while the index was read leaves this load nothing to do.
+      guard server.baseURL == self.server.baseURL else { return }
       stationIndex = read.value
       guard thisRequest == request else { return }
       request += 1
@@ -92,6 +106,56 @@ final class AppModel {
     }
   }
 
+  /// Opens `url`, a listed server: its saved station index, its last station and that station's
+  /// saved snapshot show at once, then `load()` reads it. A read still running for the server
+  /// left is dropped.
+  func `switch`(to url: URL) async {
+    guard url != server.baseURL, servers.contains(url) else { return }
+    server = LookoutServer(baseURL: url, transport: server.transport)
+    serverList.open(url)
+    stationIndex = nil
+    station = nil
+    phase = .loading
+    isOffline = false
+    request += 1
+    await load()
+  }
+
+  /// Adds the server at `address` once it answers with a station index, and keeps that index, so
+  /// the list can count its stations. On any failure the list stays as it was. It returns the
+  /// server's base URL, and does not open the server.
+  @discardableResult
+  func add(_ address: String) async throws(AddServerFailure) -> URL {
+    let url = try ServerAddress.parse(address)
+    guard !servers.contains(url) else { throw .alreadyListed }
+    let read: LookoutServer.Read<StationIndex>
+    do {
+      read = try await LookoutServer(baseURL: url, transport: server.transport).stationIndex()
+    } catch {
+      throw AddServerFailure(reading: error)
+    }
+    // Added while this one was read: the list already holds it.
+    guard !servers.contains(url) else { throw .alreadyListed }
+    saved.saveStationIndex(read.document, on: url)
+    servers.append(url)
+    serverList.save(servers)
+    return url
+  }
+
+  /// Removes `url` from the list. The open server stays, so the list always holds one. The
+  /// removed server's last station and saved snapshots stay on disk, for if it is added again.
+  func remove(_ url: URL) {
+    guard url != server.baseURL else { return }
+    servers.removeAll { $0 == url }
+    serverList.save(servers)
+  }
+
+  /// The number of stations in the station index last read from `url`, if one was read.
+  func stationCount(on url: URL) -> Int? {
+    if url == server.baseURL, let stationIndex { return stationIndex.stations.count }
+    return saved.stationIndex(on: url)?.stations.count
+  }
+
   /// The station to show from `index`: the one on screen, else the reader's last choice on this
   /// server, else the default station.
   private func pick(from index: StationIndex) -> Station? {
@@ -111,6 +175,8 @@ final class AppModel {
   }
 
   private func show(_ station: Station, for thisRequest: Int) async throws {
+    // Saved under the server it was read from, even if the reader switched while it was read.
+    let server = self.server
     let read = try await server.dashboard(for: station)
     saved.saveSnapshot(read.document, for: station.mac, on: server.baseURL)
     guard thisRequest == request else { return }

@@ -16,7 +16,7 @@ The app targets iOS 18 on iPhone. Its placeholder bundle id (`APP_BUNDLE_ID`) an
 
 - `Lookout/Server/`: the only network code. `Transport` is the seam; `LookoutServer` builds the paths.
 - `Lookout/Snapshot/`: `SnapshotDecoder` and the decoded types. The only code that reads raw JSON.
-- `Lookout/App/`: the app entry, `AppModel` (the app's state), and the stores it keeps between launches: `StationChoiceStore` (the last station per server) and `SnapshotStore` (the last station index and snapshots per server, saved as sent and read back through `SnapshotDecoder`).
+- `Lookout/App/`: the app entry, `AppModel` (the app's state), and the stores it keeps between launches: `ServerListStore` (the server list and the open server), `StationChoiceStore` (the last station per server) and `SnapshotStore` (the last station index and snapshots per server, saved as sent and read back through `SnapshotDecoder`). `ServerAddress` turns a typed address into a server's base URL (HTTPS only).
 - `Lookout/Views/`: views that draw decoded values. `Lookout/Display/Format.swift` formats them; `Lookout/Display/DataAge.swift` words the age of the newest reading and holds the stale limit.
 - `Lookout/Design/`: `Tokens` (from `Resources/tokens.json`) and `Lexend`.
 - `LookoutTests/Fixtures/`: the checked-in copies of Lookout's documents (below).
@@ -41,6 +41,18 @@ The directory needs a `stations.json` station index and a dashboard document for
 xcrun simctl launch <UDID> com.stonecover.lookout -LookoutFixtures "$PWD/LookoutTests/Fixtures/live" -LookoutTemperatureZoom YES
 ```
 
+Two more DEBUG arguments reach the nav bar's screens without a tap:
+
+- `-LookoutSettings YES` opens Settings (the server list) at launch.
+- `-LookoutStationMenu YES` opens the station menu at launch. SwiftUI cannot open a `Menu` in code, so this DEBUG-only hook (`Lookout/Views/StationMenuAtLaunch.swift`) asks UIKit through a private selector; it never ships. The simulator takes a few seconds to draw the first menu: take the screenshot 10 seconds after launch. The Server submenu inside it still needs a tap.
+
+```bash
+xcrun simctl launch <UDID> com.stonecover.lookout -LookoutFixtures "$PWD/LookoutTests/Fixtures/live" -LookoutSettings YES
+xcrun simctl launch <UDID> com.stonecover.lookout -LookoutFixtures "$PWD/LookoutTests/Fixtures/live" -LookoutStationMenu YES
+```
+
+With `-LookoutFixtures`, every server address answers with the same snapshot copies, so adding any `https://` address in Settings adds it; with `-LookoutOffline`, every address is unreachable.
+
 ### See the stale and offline states (DEBUG)
 
 The app saves the last snapshot it read for each station on each server, in its Caches directory, and shows it at once on the next launch.
@@ -54,6 +66,17 @@ xcrun simctl launch <UDID> com.stonecover.lookout -LookoutOffline
 ```
 
 The Overview shows the saved snapshot and "Offline. Showing the last saved snapshot." With nothing saved (a fresh install), it shows "Could not reach the server".
+
+### The server list and the App Group (second release)
+
+The server list is kept by `ServerListStore` alone (`Lookout/App/ServerListStore.swift`), in the app's standard defaults. Widgets in the second release must read it, so it moves into an App Group container then. That release changes:
+
+1. **The App Group id**: `group.` plus the confirmed bundle id.
+2. **The entitlement**: `com.apple.security.application-groups` with that id, on the app and the widget targets in `project.yml`.
+3. **Matt's team**: both targets signed with a team that can register the App Group. The team ID stays out of the repo, as below.
+4. `ServerListStore.init` passes `UserDefaults(suiteName: <group id>)` and copies the standard defaults' list over once.
+
+The first release builds unsigned for the simulator (`CODE_SIGNING_ALLOWED=NO`), so no entitlement is embedded: `FileManager.containerURL(forSecurityApplicationGroupIdentifier:)` returns nil there, and a `UserDefaults` suite named for a group lands in the app's own container, where a widget could not read it.
 
 ### Run on your iPhone with a personal team
 
