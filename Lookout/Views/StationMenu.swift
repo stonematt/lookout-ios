@@ -38,6 +38,8 @@ struct StationMenu: View {
   }
 
   private var selection: Binding<String> {
-    Binding(get: { current?.mac ?? "" }, set: pick(mac:))
+    // A closure, not `pick(mac:)` passed by name: Swift 6.3 (Xcode 26) crashes emitting the
+    // thunk for the method reference.
+    Binding(get: { current?.mac ?? "" }, set: { pick(mac: $0) })
   }
 }
