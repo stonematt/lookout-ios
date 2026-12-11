@@ -4,6 +4,14 @@ import SwiftUI
 /// takes decoded values; this view only places them.
 struct OverviewView: View {
   let model: AppModel
+  /// Settings is open. A DEBUG build opens it at launch with `-LookoutSettings YES`, so the
+  /// simulator reaches it without a tap (CONTRIBUTING, "Setup").
+  @State private var isShowingSettings: Bool
+
+  init(model: AppModel, isShowingSettings: Bool = false) {
+    self.model = model
+    _isShowingSettings = State(initialValue: isShowingSettings)
+  }
 
   var body: some View {
     NavigationStack {
@@ -33,12 +41,22 @@ struct OverviewView: View {
       .refreshable { await model.load() }
       .toolbar {
         ToolbarItem(placement: .topBarTrailing) {
-          StationMenu(stations: model.stationIndex?.stations ?? [], current: model.station) {
-            station in Task { await model.choose(station) }
-          }
+          Button("Settings", systemImage: "gearshape") { isShowingSettings = true }
+        }
+        ToolbarItem(placement: .topBarTrailing) {
+          StationMenu(
+            stations: model.stationIndex?.stations ?? [], current: model.station,
+            servers: model.servers, currentServer: model.server.baseURL,
+            stationCounts: model.stationCounts,
+            choose: { station in Task { await model.choose(station) } },
+            open: { server in Task { await model.switch(to: server) } })
         }
       }
+      .sheet(isPresented: $isShowingSettings) { SettingsView(model: model) }
     }
     .task { await model.load() }
+    #if DEBUG
+      .onAppear(perform: StationMenuAtLaunch.openIfAsked)
+    #endif
   }
 }

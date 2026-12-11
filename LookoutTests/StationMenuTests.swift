@@ -26,13 +26,28 @@ struct StationMenuTests {
   @Test func pickingAStationHandsItOn() throws {
     let index = try SnapshotDecoder.stationIndex(from: Fixtures.data("live/stations.json"))
     var picked: Station?
-    let menu = StationMenu(stations: index.stations, current: index.defaultStation) {
-      picked = $0
-    }
+    let menu = StationMenu(
+      stations: index.stations, current: index.defaultStation, servers: [LookoutServer.defaultURL],
+      currentServer: LookoutServer.defaultURL, stationCounts: [:], choose: { picked = $0 },
+      open: { _ in })
     let last = try #require(index.stations.last)
 
     menu.pick(mac: last.mac)
 
     #expect(picked == last)
+  }
+
+  @Test func pickingAnotherServerOpensIt() {
+    let other = URL(string: "https://lookout.example.org")!
+    var opened: [URL] = []
+    let menu = StationMenu(
+      stations: [], current: nil, servers: [LookoutServer.defaultURL, other],
+      currentServer: LookoutServer.defaultURL, stationCounts: [:], choose: { _ in },
+      open: { opened.append($0) })
+
+    menu.pick(server: LookoutServer.defaultURL)
+    menu.pick(server: other)
+
+    #expect(opened == [other])
   }
 }

@@ -3,7 +3,7 @@ import SwiftUI
 @main
 @MainActor
 struct LookoutApp: App {
-  @State private var model = AppModel(server: LookoutApp.server())
+  @State private var model = LookoutApp.model()
 
   var body: some Scene {
     WindowGroup {
@@ -12,7 +12,7 @@ struct LookoutApp: App {
       if LookoutApp.isTestHost {
         Color.clear
       } else {
-        OverviewView(model: model)
+        OverviewView(model: model, isShowingSettings: LookoutApp.opensSettingsAtLaunch)
       }
     }
   }
@@ -20,22 +20,39 @@ struct LookoutApp: App {
   private static let isTestHost =
     ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
 
-  /// The server the app reads: the default Lookout server, or in a DEBUG build, the snapshot
-  /// copies named by the launch argument `-LookoutFixtures <directory>`, or with `-LookoutOffline`
-  /// a server that never answers, to show the offline state.
-  private static func server() -> LookoutServer {
+  /// The app's state, opening the server that was open at the last launch.
+  private static func model() -> AppModel {
+    let servers = ServerListStore()
+    return AppModel(
+      server: LookoutServer(baseURL: servers.current, transport: transport()), servers: servers)
+  }
+
+  /// How the app reads a server: the network, or in a DEBUG build, the snapshot copies named by
+  /// the launch argument `-LookoutFixtures <directory>` (served for every server address), or with
+  /// `-LookoutOffline` a server that never answers, to show the offline state.
+  private static func transport() -> any Transport {
     #if DEBUG
       if CommandLine.arguments.contains("-LookoutOffline") {
-        return LookoutServer(transport: UnreachableTransport())
+        return UnreachableTransport()
       }
       if let path = UserDefaults.standard.string(forKey: "LookoutFixtures") {
         do {
-          return LookoutServer(transport: try FixtureTransport(directory: URL(filePath: path)))
+          return try FixtureTransport(directory: URL(filePath: path))
         } catch {
           preconditionFailure("-LookoutFixtures \(path) is not a readable directory: \(error)")
         }
       }
     #endif
-    return LookoutServer()
+    return URLSessionTransport()
+  }
+
+  /// A DEBUG build opens Settings at launch with `-LookoutSettings YES`, so the simulator reaches
+  /// it without a tap.
+  private static var opensSettingsAtLaunch: Bool {
+    #if DEBUG
+      UserDefaults.standard.bool(forKey: "LookoutSettings")
+    #else
+      false
+    #endif
   }
 }
