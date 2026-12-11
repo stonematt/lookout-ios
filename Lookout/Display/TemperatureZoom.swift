@@ -71,11 +71,13 @@ struct TemperatureZoom: Equatable {
 
   init(_ snapshot: DashboardSnapshot) {
     let context = snapshot.temperatureContext
+    // The snapshot's today is its "today" window's day, which Lookout's clock set. A station zone
+    // the device does not know places nothing on today's axis, rather than guessing a zone.
+    let zone = TimeZone(identifier: snapshot.station.tz)
     var calendar = Calendar(identifier: .gregorian)
-    calendar.timeZone = TimeZone(identifier: snapshot.station.tz) ?? .gmt
-    // The snapshot's today is its "today" window's day, which Lookout's clock set.
-    let todayDay = context.today?.status.firstDay
-    let place = { (ms: Int64) -> Double? in
+    calendar.timeZone = zone ?? .gmt
+    let todayDay = zone == nil ? nil : context.today?.status.firstDay
+    let hourToday = { (ms: Int64) -> Double? in
       let date = Date(timeIntervalSince1970: TimeInterval(ms) / 1000)
       let parts = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: date)
       guard let year = parts.year, let month = parts.month, let day = parts.day,
@@ -85,7 +87,7 @@ struct TemperatureZoom: Equatable {
     }
 
     now = context.now
-    nowHour = context.nowMs.flatMap(place)
+    nowHour = context.nowMs.flatMap(hourToday)
 
     let usual = context.usualBand
     band = (usual?.hours ?? []).map {
@@ -99,7 +101,7 @@ struct TemperatureZoom: Equatable {
       var points: [DayPoint] = []
       var segment = 0
       for (index, temperature) in ribbon.temperatureF.enumerated() {
-        guard let x = place(ribbon.startMs + Int64(index) * slotMs) else { continue }
+        guard let x = hourToday(ribbon.startMs + Int64(index) * slotMs) else { continue }
         guard let temperature else {
           segment += 1
           continue
@@ -112,7 +114,7 @@ struct TemperatureZoom: Equatable {
     }
 
     var rows: [Row] = []
-    if let day = context.tenDays.last {
+    if let day = context.tenDays.last, day.day == context.today?.status.firstDay {
       rows.append(
         Row(
           name: "Usual today", kind: .usual, low: day.usualLow, q1: nil, q3: nil,

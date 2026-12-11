@@ -122,13 +122,34 @@ struct TemperatureZoomTests {
   @Test(arguments: Fixtures.liveDashboards + Fixtures.goldenDashboards)
   func drawsTheZoomFromEverySnapshotCopy(path: String) throws {
     let snapshot = try SnapshotDecoder.dashboard(from: Fixtures.data(path))
+    let now = try #require(Tokens.bundled.colors["now"]?.dark)
     for size in [DynamicTypeSize.large, .accessibility5] {
       let renderer = ImageRenderer(
         content: TemperatureZoomBody(snapshot: snapshot)
           .environment(\.dynamicTypeSize, size)
+          .environment(\.colorScheme, .dark)
           .frame(width: 393))
-      let image = try #require(renderer.uiImage)
-      #expect(image.size.height > 400)
+      let image = try #require(renderer.cgImage)
+      #expect(image.height > 400)
+      // Every copy has a current temperature, so the charts draw the now rule in Now Orange.
+      #expect(Self.pixels(of: image, near: now) > 50)
+    }
+  }
+
+  /// How many of an image's pixels are within a few levels of a `#rrggbb` colour.
+  private static func pixels(of image: CGImage, near hex: String) -> Int {
+    let rgb = UInt32(hex.dropFirst(), radix: 16)!
+    let target = [Int(rgb >> 16 & 0xFF), Int(rgb >> 8 & 0xFF), Int(rgb & 0xFF)]
+    let width = image.width
+    let height = image.height
+    var data = [UInt8](repeating: 0, count: width * height * 4)
+    let context = CGContext(
+      data: &data, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+      space: CGColorSpace(name: CGColorSpace.sRGB)!,
+      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+    return stride(from: 0, to: data.count, by: 4).count { offset in
+      (0..<3).allSatisfy { abs(Int(data[offset + $0]) - target[$0]) <= 6 }
     }
   }
 }

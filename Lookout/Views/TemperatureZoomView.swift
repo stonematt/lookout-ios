@@ -141,15 +141,22 @@ private struct TodayChart: View {
           }
         }
         // The band's edges keep it at 3:1 on the ground in light, where its fill is pale.
-        ForEach(["Usual low edge", "Usual high edge"], id: \.self) { edge in
-          ForEach(zoom.band) { hour in
-            if let value = edge == "Usual low edge" ? hour.q1 : hour.q3 {
-              LineMark(
-                x: .value("Hour", hour.x), y: .value(edge, value), series: .value("Line", edge)
-              )
-              .foregroundStyle(Color.token(.tempBandEdge))
-              .lineStyle(StrokeStyle(lineWidth: 1))
-            }
+        ForEach(zoom.band) { hour in
+          if let q1 = hour.q1 {
+            LineMark(
+              x: .value("Hour", hour.x), y: .value("Usual low", q1),
+              series: .value("Line", "usual low edge")
+            )
+            .foregroundStyle(Color.token(.tempBandEdge))
+            .lineStyle(StrokeStyle(lineWidth: 1))
+          }
+          if let q3 = hour.q3 {
+            LineMark(
+              x: .value("Hour", hour.x), y: .value("Usual high", q3),
+              series: .value("Line", "usual high edge")
+            )
+            .foregroundStyle(Color.token(.tempBandEdge))
+            .lineStyle(StrokeStyle(lineWidth: 1))
           }
         }
       }
