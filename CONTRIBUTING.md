@@ -16,8 +16,8 @@ The app targets iOS 18 on iPhone. Its placeholder bundle id (`APP_BUNDLE_ID`) an
 
 - `Lookout/Server/`: the only network code. `Transport` is the seam; `LookoutServer` builds the paths.
 - `Lookout/Snapshot/`: `SnapshotDecoder` and the decoded types. The only code that reads raw JSON.
-- `Lookout/App/`: the app entry and `AppModel`, the app's state.
-- `Lookout/Views/`: views that draw decoded values. `Lookout/Display/Format.swift` formats them.
+- `Lookout/App/`: the app entry, `AppModel` (the app's state), and the stores it keeps between launches: `StationChoiceStore` (the last station per server) and `SnapshotStore` (the last station index and snapshots per server, saved as sent and read back through `SnapshotDecoder`).
+- `Lookout/Views/`: views that draw decoded values. `Lookout/Display/Format.swift` formats them; `Lookout/Display/DataAge.swift` words the age of the newest reading and holds the stale limit.
 - `Lookout/Design/`: `Tokens` (from `Resources/tokens.json`) and `Lexend`.
 - `LookoutTests/Fixtures/`: the checked-in copies of Lookout's documents (below).
 
@@ -40,6 +40,20 @@ The directory needs a `stations.json` station index and a dashboard document for
 ```bash
 xcrun simctl launch <UDID> com.stonecover.lookout -LookoutFixtures "$PWD/LookoutTests/Fixtures/live" -LookoutTemperatureZoom YES
 ```
+
+### See the stale and offline states (DEBUG)
+
+The app saves the last snapshot it read for each station on each server, in its Caches directory, and shows it at once on the next launch.
+
+- **Stale**: the snapshot copies are days old, so `-LookoutFixtures` (above) already shows the stale live line ("Stale: 1 d 12 h old"). The stale limit is the web's 15 minutes, kept in one place, `DataAge.staleAfterMs` in `Lookout/Display/DataAge.swift`, until stonematt/lookout#802 publishes it.
+- **Offline**: `-LookoutOffline` makes every server read fail as unreachable. Launch once without it (live or with `-LookoutFixtures`) so a snapshot is saved, then relaunch with it:
+
+```bash
+xcrun simctl terminate <UDID> com.stonecover.lookout
+xcrun simctl launch <UDID> com.stonecover.lookout -LookoutOffline
+```
+
+The Overview shows the saved snapshot and "Offline. Showing the last saved snapshot." With nothing saved (a fresh install), it shows "Could not reach the server".
 
 ### Run on your iPhone with a personal team
 

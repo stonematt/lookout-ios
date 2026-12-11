@@ -21,9 +21,13 @@ struct LookoutApp: App {
     ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
 
   /// The server the app reads: the default Lookout server, or in a DEBUG build, the snapshot
-  /// copies named by the launch argument `-LookoutFixtures <directory>`.
+  /// copies named by the launch argument `-LookoutFixtures <directory>`, or with `-LookoutOffline`
+  /// a server that never answers, to show the offline state.
   private static func server() -> LookoutServer {
     #if DEBUG
+      if CommandLine.arguments.contains("-LookoutOffline") {
+        return LookoutServer(transport: UnreachableTransport())
+      }
       if let path = UserDefaults.standard.string(forKey: "LookoutFixtures") {
         do {
           return LookoutServer(transport: try FixtureTransport(directory: URL(filePath: path)))

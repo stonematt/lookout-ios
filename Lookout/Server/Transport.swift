@@ -35,3 +35,11 @@ struct URLSessionTransport: Transport {
     return data
   }
 }
+
+#if DEBUG
+  /// A server that never answers, as when the phone is offline. Tests use it, and so does the DEBUG
+  /// launch argument `-LookoutOffline` (CONTRIBUTING, "Setup").
+  struct UnreachableTransport: Transport {
+    func get(_ url: URL) async throws -> Data { throw TransportError.unreachable }
+  }
+#endif
