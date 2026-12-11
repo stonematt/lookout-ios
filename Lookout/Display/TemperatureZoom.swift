@@ -81,13 +81,12 @@ struct TemperatureZoom: Equatable {
     let context = snapshot.temperatureContext
     // The snapshot's today is its "today" window's day, which Lookout's clock set. A station zone
     // the device does not know places nothing on today's axis, rather than guessing a zone.
-    let zone = TimeZone(identifier: snapshot.station.tz)
-    var calendar = Calendar(identifier: .gregorian)
-    calendar.timeZone = zone ?? .gmt
-    let todayDay = zone == nil ? nil : context.today?.status.firstDay
+    let calendar = TimeZone.station(snapshot.station.tz).map(Calendar.station)
+    let todayDay = context.today?.status.firstDay
     let hourToday = { (ms: Int64) -> Double? in
-      let date = Date(timeIntervalSince1970: TimeInterval(ms) / 1000)
-      let parts = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: date)
+      guard let calendar else { return nil }
+      let parts = calendar.dateComponents(
+        [.year, .month, .day, .hour, .minute], from: Date(snapshotMs: ms))
       guard let year = parts.year, let month = parts.month, let day = parts.day,
         String(format: "%04d-%02d-%02d", year, month, day) == todayDay
       else { return nil }
@@ -102,7 +101,7 @@ struct TemperatureZoom: Equatable {
       BandHour(x: Double($0.hour) + 0.5, q1: $0.q1, q3: $0.q3, median: $0.median)
     }
     bandHasMiddleHalf = band.contains { $0.q1 != nil && $0.q3 != nil }
-    bandLabel = usual.map(Self.label) ?? ""
+    bandLabel = usual.map(Words.bandLabel) ?? ""
 
     if let ribbon = snapshot.conditionRibbon {
       let slotMs = Int64(ribbon.slotMinutes) * 60_000
@@ -125,40 +124,54 @@ struct TemperatureZoom: Equatable {
     if let day = context.tenDays.last, day.day == context.today?.status.firstDay {
       rows.append(
         Row(
-          name: "Usual today", kind: .usual, low: day.usualLow, q1: nil, q3: nil,
+          name: Words.usualToday, kind: .usual, low: day.usualLow, q1: nil, q3: nil,
           high: day.usualHigh, prorated: false))
     }
     let windows = context.periods + (context.fullHistory.map { [$0] } ?? [])
     rows += windows.filter(\.status.shown).map { period in
       Row(
-        name: Self.windowNames[period.status.key] ?? period.status.key, kind: .window,
+        name: Words.windowName(period.status.key), kind: .window,
         low: period.low, q1: period.q1, q3: period.q3, high: period.high,
         prorated: period.status.status == "prorated")
     }
     self.rows = rows
     position = context.fullHistory?.position
   }
+}
 
-  /// The windows' names, as the web site words them.
-  private static let windowNames = [
-    "today": "Today", "yesterday": "Yesterday", "7d": "7 days", "30d": "30 days",
-    "90d": "90 days", "365d": "365 days", "full_history": "Full history",
-  ]
+extension TemperatureZoom {
+  // TEMPORARY stopgap: the snapshot does not word these yet, so the app words them as the web
+  // does. They leave Swift when Lookout puts a label on each window and on the usual band (the
+  // draft Lookout issue is on stonematt/lookout-ios#8). Until then this is the one place for them.
+  enum Words {
+    /// The usual range's row in the windows chart.
+    static let usualToday = "Usual today"
 
-  /// The band's label from its basis, as the web hero words it.
-  private static func label(_ band: UsualBand) -> String {
-    let lastDays = band.days == 1 ? "your last day" : "your last \(band.days) days"
-    switch band.basis {
-    case "earlier_years": return "Usual, this week in \(years(band.years))"
-    case "median_only": return "Median, \(lastDays)"
-    default: return "Usual, \(lastDays)"
+    /// A window's name, as the web site words it; a key the app does not know shows as itself.
+    static func windowName(_ key: String) -> String {
+      windowNames[key] ?? key
     }
-  }
 
-  /// `2025`, `2025 and 2024`, `2025, 2024 and 2023`.
-  private static func years(_ years: [Int]) -> String {
-    let names = years.map(String.init)
-    guard let last = names.last, names.count > 1 else { return names.first ?? "" }
-    return names.dropLast().joined(separator: ", ") + " and " + last
+    private static let windowNames = [
+      "today": "Today", "yesterday": "Yesterday", "7d": "7 days", "30d": "30 days",
+      "90d": "90 days", "365d": "365 days", "full_history": "Full history",
+    ]
+
+    /// The band's label from its basis, as the web hero words it.
+    static func bandLabel(_ band: UsualBand) -> String {
+      let lastDays = band.days == 1 ? "your last day" : "your last \(band.days) days"
+      switch band.basis {
+      case "earlier_years": return "Usual, this week in \(years(band.years))"
+      case "median_only": return "Median, \(lastDays)"
+      default: return "Usual, \(lastDays)"
+      }
+    }
+
+    /// `2025`, `2025 and 2024`, `2025, 2024 and 2023`.
+    private static func years(_ years: [Int]) -> String {
+      let names = years.map(String.init)
+      guard let last = names.last, names.count > 1 else { return names.first ?? "" }
+      return names.dropLast().joined(separator: ", ") + " and " + last
+    }
   }
 }

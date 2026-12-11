@@ -25,7 +25,7 @@ struct OverviewView: View {
           case .loaded(let snapshot):
             DataAgeNote(
               observedAtMs: snapshot.observedAtMs,
-              timeZone: TimeZone(identifier: snapshot.station.tz),
+              timeZone: TimeZone.station(snapshot.station.tz),
               isOffline: model.isOffline)
             NowTile(snapshot: snapshot)
             RainTile(snapshot: snapshot)

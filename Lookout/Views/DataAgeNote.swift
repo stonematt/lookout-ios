@@ -10,13 +10,15 @@ struct DataAgeNote: View {
   /// When the newest reading was taken, or nil when the station has none.
   let observedAtMs: Int64?
   /// The station's time zone, for the time of the reading. Nil when the snapshot's zone is not one
-  /// the phone knows: the line then leaves the time out rather than show it in the wrong zone.
+  /// the phone knows: the time then shows as missing rather than in a guessed zone.
   let timeZone: TimeZone?
   /// True when the server could not be reached and the snapshot is the saved one.
   let isOffline: Bool
 
   /// The words of the offline note, from the prototype board.
   static let offlineText = "Offline. Showing the last saved snapshot."
+
+  @Environment(\.dynamicTypeSize) private var typeSize
 
   var body: some View {
     VStack(alignment: .leading, spacing: .token(.s1)) {
@@ -37,10 +39,10 @@ struct DataAgeNote: View {
   }
 
   private var readingDate: Date? {
-    observedAtMs.map { Date(timeIntervalSince1970: Double($0) / 1000) }
+    observedAtMs.map { Date(snapshotMs: $0) }
   }
 
-  /// The time of the reading, in ink, or nil without a reading or a known time zone.
+  /// The time of the reading, in ink, or nil without a reading.
   private var stamp: Text? {
     guard let stampText else { return nil }
     return Text(stampText)
@@ -49,18 +51,25 @@ struct DataAgeNote: View {
   }
 
   private func line(_ age: DataAge) -> some View {
-    ViewThatFits(in: .horizontal) {
+    // Side by side, or the age on a line of its own: at accessibility sizes, and for the stale
+    // chip, which does not fit beside the time on a phone. One layout that changes axis, so each
+    // part stays the same element as it grows (CONTRIBUTING, Accessibility).
+    let stacked = typeSize.isAccessibilitySize || age.isStale
+    let layout =
+      stacked
+      ? AnyLayout(VStackLayout(alignment: .leading, spacing: .token(.s1)))
+      : AnyLayout(HStackLayout(spacing: .token(.s1)))
+    return layout {
       HStack(spacing: .token(.s2)) {
         dot(stale: age.isStale)
-        words(age)
+        stamp
       }
-      // At the largest text sizes the chip takes a line of its own.
-      VStack(alignment: .leading, spacing: .token(.s1)) {
-        HStack(spacing: .token(.s2)) {
-          dot(stale: age.isStale)
-          stamp
-        }
-        if age.isStale { StaleChip(text: age.text) } else { Text(age.text) }
+      // The time keeps its line; the age's words wrap first when the two do not fit.
+      .layoutPriority(1)
+      if age.isStale {
+        StaleChip(text: age.text)
+      } else {
+        Text(stampText == nil || stacked ? age.text : "· \(age.text)")
       }
     }
     .lexend(.body, relativeTo: .subheadline)
@@ -73,24 +82,12 @@ struct DataAgeNote: View {
   /// hours old`. The stale chip's hatch and the hollow dot are drawn only; these words carry them.
   static func spokenLine(_ age: DataAge, stamp: String?) -> String {
     guard let stamp else { return age.spokenText }
-    return "Newest reading \(stamp). \(age.spokenText)"
+    return "Newest reading \(Format.spokenTime(stamp)). \(age.spokenText)"
   }
 
+  /// The time of the reading, `missing` in a zone the phone does not know; nil without a reading.
   private var stampText: String? {
-    guard let observedAtMs, let timeZone else { return nil }
-    return DataAge.stamp(observedAtMs, timeZone: timeZone)
-  }
-
-  @ViewBuilder
-  private func words(_ age: DataAge) -> some View {
-    if age.isStale {
-      stamp
-      StaleChip(text: age.text)
-    } else if let stamp {
-      Text("\(stamp) · \(age.text)")
-    } else {
-      Text(age.text)
-    }
+    observedAtMs.map { Format.stamp($0, in: timeZone) }
   }
 
   /// The live dot: filled while the reading is fresh, hollow once it is stale.

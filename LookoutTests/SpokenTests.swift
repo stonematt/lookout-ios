@@ -58,6 +58,7 @@ struct SpokenTests {
 
 /// The Overview's live line, read whole by VoiceOver.
 struct DataAgeNoteSpokenTests {
+  @MainActor
   @Test func readsTheStampThenTheAge() {
     let now = Date(timeIntervalSince1970: 2_000_000_000)
     let ms = Int64(now.timeIntervalSince1970 * 1000)
@@ -66,6 +67,9 @@ struct DataAgeNoteSpokenTests {
       DataAgeNote.spokenLine(age, stamp: "Wed, Dec 9, 10:49 pm")
         == "Newest reading Wed, Dec 9, 10:49 pm. Stale: 1 day 14 hours old")
     #expect(DataAgeNote.spokenLine(age, stamp: nil) == "Stale: 1 day 14 hours old")
+    #expect(
+      DataAgeNote.spokenLine(age, stamp: Format.missing)
+        == "Newest reading missing. Stale: 1 day 14 hours old")
   }
 }
 

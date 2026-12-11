@@ -44,4 +44,20 @@ struct FormatTests {
     #expect(Format.stations(1) == "1 station")
     #expect(Format.stations(4) == "4 stations")
   }
+
+  @Test func stampsAReadingInTheStationsTime() throws {
+    let zone = try #require(TimeZone.station("America/Los_Angeles"))
+    // 2025-12-11 15:05 in Los Angeles.
+    #expect(Format.stamp(1_765_494_300_000, in: zone) == "Thu, Dec 11, 3:05 pm")
+  }
+
+  @Test func showsEveryTimeAsMissingInAZoneTheDeviceDoesNotKnow() {
+    let ms: Int64 = 1_765_494_300_000
+    let zone = TimeZone.station("Not/AZone")
+    #expect(zone == nil)
+    #expect(Format.stamp(ms, in: zone) == Format.missing)
+    #expect(Format.clock(Date(snapshotMs: ms), in: zone) == Format.missing)
+    #expect(Format.stationTime(ms, in: zone, builtAtMs: ms) == Format.missing)
+    #expect(Format.spokenTime(Format.missing) == Format.spokenMissing)
+  }
 }
