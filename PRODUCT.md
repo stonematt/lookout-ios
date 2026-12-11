@@ -29,13 +29,13 @@ The same as Lookout's: this station's own measured, hyperlocal record since Febr
 - On iPhone: short glances. The app opens on the default station's Overview.
 - On iPad: a full-screen view to read at leisure, like Lookout's desktop grid.
 - Widgets on the Home Screen and Lock Screen show the snapshot's widget view. iOS decides when they refresh.
-- Station switching lists the stations in the station index of the Lookout server set in Settings. The default server is lookout.stonecover.com.
+- Station switching lists the stations in the current Lookout server's station index, and switches between the servers the app has visited. The default server is lookout.stonecover.com.
 
 ## Capabilities and Constraints
 
 - **A presentation layer.** The app draws the Lookout snapshot and decides nothing (ADR-0002). Every value, finding, tile title and widget view comes from Lookout.
-- **First release, iPhone only:** the Overview (hero and rain tile; the mosaic waits), one tile zoom (temperature, with its windows), station switching, and Settings with the Lookout server address. It shows a stale or offline snapshot plainly, and it works at large Dynamic Type sizes. The goal is the app on Matt's phone.
-- **Second release:** the iPad layout (a tile zoom opens as a sheet), and widgets in three views: rain_event, dry_spell and temperature_ranges.
+- **First release, iPhone only:** the Overview (hero and rain tile; the mosaic waits), one tile zoom (temperature, with its windows), station switching, and Settings with the list of Lookout servers the app has visited (the station menu switches between them). It shows a stale or offline snapshot plainly, and it works at large Dynamic Type sizes. The goal is the app on Matt's phone.
+- **Second release:** the iPad layout (a tile zoom opens as a sheet), and widgets in three views: rain_event, dry_spell and temperature_ranges. Each widget is set to a server and a station.
 - **Third release:** a Live Activity for an ongoing rain event, and widgets that update within a minute.
 - Measured data only, no forecast. Imperial units. Station-local time. A gap in the record stays visible. These are Lookout's rules (Lookout `PRODUCT.md`).
 - **Open:** the Home Screen name and the minimum iOS version.
