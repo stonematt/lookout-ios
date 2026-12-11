@@ -29,6 +29,7 @@ targets:
         # The Home Screen name: a placeholder until Matt confirms it (seed decisions, "Open"). Set only here.
         INFOPLIST_KEY_CFBundleDisplayName: Lookout
         PRODUCT_NAME: Lookout
+        # 1 = iPhone. The first release is iPhone only (PRODUCT.md); the iPad layout is the second.
         TARGETED_DEVICE_FAMILY: "1"
         GENERATE_INFOPLIST_FILE: YES
         MARKETING_VERSION: "0.1.0"
@@ -42,8 +43,6 @@ targets:
           - Lexend-wght.ttf
         # An empty launch screen dictionary gives a plain launch screen with no storyboard.
         UILaunchScreen: {}
-        UISupportedInterfaceOrientations:
-          - UIInterfaceOrientationPortrait
   LookoutTests:
     type: bundle.unit-test
     platform: iOS

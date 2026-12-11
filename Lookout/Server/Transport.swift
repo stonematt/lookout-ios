@@ -23,6 +23,10 @@ struct URLSessionTransport: Transport {
     let response: URLResponse
     do {
       (data, response) = try await session.data(from: url)
+    } catch let error as URLError where error.code == .cancelled {
+      throw CancellationError()
+    } catch is CancellationError {
+      throw CancellationError()
     } catch {
       throw TransportError.unreachable
     }

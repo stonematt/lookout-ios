@@ -44,6 +44,17 @@ struct AppModelTests {
     #expect(model.snapshot == nil)
   }
 
+  @Test func showsAStationIndexVersionItCannotRead() async throws {
+    let transport = FixtureTransport(responses: [
+      "/stations": try Fixtures.data("live/stations.json") { $0["schema_version"] = 2 }
+    ])
+    let model = AppModel(server: LookoutServer(transport: transport))
+
+    await model.load()
+
+    #expect(model.phase == .failed(.unsupportedSchemaVersion(2)))
+  }
+
   @Test func showsAServerThatDoesNotAnswer() async {
     let model = AppModel(server: LookoutServer(transport: UnreachableTransport()))
 

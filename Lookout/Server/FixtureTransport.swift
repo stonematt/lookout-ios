@@ -4,8 +4,8 @@
   /// A fake server that answers from snapshot copies on disk instead of the network. Tests use it,
   /// and so does the DEBUG launch argument `-LookoutFixtures <directory>` (CONTRIBUTING, "Setup").
   ///
-  /// It answers `/stations` with `stations.json`, and `/dashboard?station=<MAC>` with the dashboard
-  /// document in the directory whose `station.mac` matches. Any other request gets a 404.
+  /// It answers `/stations` with the directory's station index, and `/dashboard?station=<MAC>`
+  /// with the dashboard document in the directory for that station. Any other request gets a 404.
   struct FixtureTransport: Transport {
     let responses: [String: Data]
 
@@ -13,19 +13,18 @@
       self.responses = responses
     }
 
-    /// Serves the station index and the dashboard documents found in `directory`.
+    /// Serves the station index and the dashboard documents found in `directory`. It reads each
+    /// file through `SnapshotDecoder`, and skips a file that is neither.
     init(directory: URL) throws {
       var responses: [String: Data] = [:]
       let files = try FileManager.default.contentsOfDirectory(
         at: directory, includingPropertiesForKeys: nil)
       for file in files where file.pathExtension == "json" {
         let data = try Data(contentsOf: file)
-        guard let head = try? JSONDecoder().decode(Head.self, from: data) else { continue }
-        switch head.kind {
-        case "station_index": responses["/stations"] = data
-        case "dashboard":
-          if let mac = head.station?.mac { responses[Self.dashboardKey(mac: mac)] = data }
-        default: continue
+        if (try? SnapshotDecoder.stationIndex(from: data)) != nil {
+          responses["/stations"] = data
+        } else if let snapshot = try? SnapshotDecoder.dashboard(from: data) {
+          responses[Self.dashboardKey(mac: snapshot.station.mac)] = data
         }
       }
       self.responses = responses
@@ -42,12 +41,6 @@
         throw TransportError.status(404)
       }
       return data
-    }
-
-    private struct Head: Decodable {
-      struct Station: Decodable { let mac: String }
-      let kind: String?
-      let station: Station?
     }
   }
 #endif

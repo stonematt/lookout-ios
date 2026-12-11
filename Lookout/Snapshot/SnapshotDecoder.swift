@@ -47,7 +47,7 @@ enum SnapshotDecoder {
     do {
       head = try decoder.decode(Head.self, from: data)
     } catch {
-      throw SnapshotError.wrongKind(nil)
+      throw SnapshotError.unreadable("not a Lookout document")
     }
     guard head.kind == kind else { throw SnapshotError.wrongKind(head.kind) }
     guard let version = head.schemaVersion else {

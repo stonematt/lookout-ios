@@ -50,12 +50,10 @@ struct TemperaturePeriod: Decodable, Sendable, Equatable {
 /// Lookout's gap status for a window.
 struct GapStatus: Decodable, Sendable, Equatable {
   let key: String
-  let status: String
 }
 
 /// The usual band for the time of day, from earlier years.
 struct UsualBand: Decodable, Sendable, Equatable {
-  let years: [Int]
   /// How far now sits from the usual median for this hour; null when Lookout could not say.
   let nowDelta: UsualNow?
 }

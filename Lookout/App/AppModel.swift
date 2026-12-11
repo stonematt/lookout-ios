@@ -18,6 +18,7 @@ final class AppModel {
   private(set) var stationIndex: StationIndex?
   private(set) var station: Station?
   private(set) var phase: Phase = .loading
+  private var isLoading = false
 
   init(server: LookoutServer) {
     self.server = server
@@ -29,17 +30,23 @@ final class AppModel {
   }
 
   /// Reads the station index, picks the station (the default station unless one is chosen), and
-  /// reads its dashboard snapshot.
+  /// reads its dashboard snapshot. A snapshot already on screen stays there until the new one
+  /// arrives.
   func load() async {
-    phase = .loading
+    guard !isLoading else { return }
+    isLoading = true
+    defer { isLoading = false }
+    if snapshot == nil { phase = .loading }
     do {
       let index = try await server.stationIndex()
       stationIndex = index
       let chosen =
-        station.flatMap { index.stations.contains($0) ? $0 : nil } ?? index.defaultStation
+        index.stations.first { $0.mac == station?.mac } ?? index.defaultStation
       guard let chosen else { throw SnapshotError.unreadable("station index is empty") }
       station = chosen
       phase = .loaded(try await server.dashboard(for: chosen))
+    } catch is CancellationError {
+      // The view went away or a newer load replaced this one: leave the screen as it is.
     } catch {
       phase = .failed(LoadFailure(error))
     }

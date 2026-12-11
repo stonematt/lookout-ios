@@ -22,7 +22,7 @@ struct LoadFailureView: View {
 
   private var title: String {
     switch failure {
-    case .unsupportedSchemaVersion: "This snapshot needs a newer app"
+    case .unsupportedSchemaVersion: "This server needs a newer app"
     case .unreachable: "Could not reach the server"
     case .unreadable: "Could not read the snapshot"
     }
@@ -31,7 +31,7 @@ struct LoadFailureView: View {
   private var detail: String {
     switch failure {
     case .unsupportedSchemaVersion(let version):
-      "The server sends snapshot version \(version), which this version of the app cannot read."
+      "The server sends document version \(version), which this version of the app cannot read."
     case .unreachable: "Check the connection, then pull to try again."
     case .unreadable: "The server answered, but not with a snapshot this app can read."
     }

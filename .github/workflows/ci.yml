@@ -6,6 +6,9 @@ on:
   push:
     branches: [dev]
 
+permissions:
+  contents: read
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -17,13 +20,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # The runner's Xcode may be older than the one on our Macs: list them, then pin the newest.
+      # The runner's Xcode may be older than the one on our Macs: list them, then pin the newest
+      # release (no beta). swift-format ships inside Xcode, so its version follows; print it.
       - name: Select the newest Xcode
         run: |
           ls -d /Applications/Xcode*.app
-          xcode=$(ls -d /Applications/Xcode*.app | sort -V | tail -n 1)
+          xcode=$(ls -d /Applications/Xcode_*.app | grep -viE 'beta|_rc' | sort -V | tail -n 1)
           sudo xcode-select -s "$xcode"
           xcodebuild -version
+          swift format --version
 
       - name: Format check
         run: swift format lint --strict --recursive .

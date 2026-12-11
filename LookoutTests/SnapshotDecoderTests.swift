@@ -69,7 +69,27 @@ struct SnapshotDecoderTests {
       try SnapshotDecoder.dashboard(from: Fixtures.data("golden/snapshots/raining.context.json"))
     }
     #expect(throws: SnapshotError.wrongKind(nil)) {
-      try SnapshotDecoder.dashboard(from: Data("not json".utf8))
+      try SnapshotDecoder.dashboard(from: Data(#"{"error": "no such station"}"#.utf8))
+    }
+  }
+
+  @Test func refusesADocumentThatIsNotJSON() {
+    #expect(throws: SnapshotError.unreadable("not a Lookout document")) {
+      try SnapshotDecoder.dashboard(from: Data("<html>".utf8))
+    }
+  }
+
+  @Test func refusesASnapshotWithNoSchemaVersion() throws {
+    let data = try Fixtures.data("live/dashboard.json") { $0.removeValue(forKey: "schema_version") }
+    #expect(throws: SnapshotError.unreadable("no schema_version")) {
+      try SnapshotDecoder.dashboard(from: data)
+    }
+  }
+
+  @Test func refusesASchemaVersionThatIsNotANumber() throws {
+    let data = try Fixtures.data("live/dashboard.json") { $0["schema_version"] = "5" }
+    #expect(throws: SnapshotError.unreadable("not a Lookout document")) {
+      try SnapshotDecoder.dashboard(from: data)
     }
   }
 

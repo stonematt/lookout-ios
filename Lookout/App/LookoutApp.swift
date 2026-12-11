@@ -1,6 +1,7 @@
 import SwiftUI
 
 @main
+@MainActor
 struct LookoutApp: App {
   @State private var model = AppModel(server: LookoutApp.server())
 
@@ -23,10 +24,12 @@ struct LookoutApp: App {
   /// copies named by the launch argument `-LookoutFixtures <directory>`.
   private static func server() -> LookoutServer {
     #if DEBUG
-      if let path = UserDefaults.standard.string(forKey: "LookoutFixtures"),
-        let transport = try? FixtureTransport(directory: URL(filePath: path))
-      {
-        return LookoutServer(transport: transport)
+      if let path = UserDefaults.standard.string(forKey: "LookoutFixtures") {
+        do {
+          return LookoutServer(transport: try FixtureTransport(directory: URL(filePath: path)))
+        } catch {
+          preconditionFailure("-LookoutFixtures \(path) is not a readable directory: \(error)")
+        }
       }
     #endif
     return LookoutServer()

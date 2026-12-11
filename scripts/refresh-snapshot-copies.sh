@@ -21,21 +21,32 @@ lookout=$(cd "$lookout" && pwd)
 fixtures="$repo/LookoutTests/Fixtures"
 branch=origin/prototype/first-release
 
+# Copy into a staging directory first, so a failed copy leaves the checked-in copies untouched.
+staging=$(mktemp -d)
+trap 'rm -rf "$staging"' EXIT
 for dir in snapshots stations status; do
-  rm -rf "${fixtures:?}/golden/$dir"
-  mkdir -p "$fixtures/golden/$dir"
-  cp -R "$lookout/tests/golden/$dir/." "$fixtures/golden/$dir/"
+  mkdir -p "$staging/golden/$dir"
+  cp -R "$lookout/tests/golden/$dir/." "$staging/golden/$dir/"
 done
-cp "$lookout/design-system/tokens.json" "$repo/Lookout/Resources/tokens.json"
+cp "$lookout/design-system/tokens.json" "$staging/tokens.json"
 
 git -C "$repo" fetch --quiet origin prototype/first-release
-rm -rf "$fixtures/live"
-mkdir -p "$fixtures/live"
+mkdir -p "$staging/live"
 for path in $(git -C "$repo" ls-tree --name-only "$branch" prototype/first-release/data/); do
   case "$path" in
-    *.json) git -C "$repo" show "$branch:$path" > "$fixtures/live/$(basename "$path")" ;;
+    *.json) git -C "$repo" show "$branch:$path" > "$staging/live/$(basename "$path")" ;;
   esac
 done
+[ -f "$staging/live/stations.json" ] || { echo "no live copies on $branch" >&2; exit 1; }
+
+for dir in snapshots stations status; do
+  rm -rf "${fixtures:?}/golden/$dir"
+  mkdir -p "$fixtures/golden"
+  mv "$staging/golden/$dir" "$fixtures/golden/$dir"
+done
+rm -rf "${fixtures:?}/live"
+mv "$staging/live" "$fixtures/live"
+mv "$staging/tokens.json" "$repo/Lookout/Resources/tokens.json"
 
 echo "Lookout commit:   $(git -C "$lookout" rev-parse HEAD)"
 echo "Prototype commit: $(git -C "$repo" rev-parse "$branch")"
