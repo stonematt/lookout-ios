@@ -30,6 +30,11 @@ extension Format {
     return "\(amount) for \(hour(delta.hour))"
   }
 
+  /// A time as VoiceOver says it: the time, or `missing` for the screen's dash.
+  static func spokenTime(_ shown: String) -> String {
+    shown == missing ? spokenMissing : shown
+  }
+
   /// `1 hour`, `5 hours`.
   static func plural(_ count: Int, _ unit: String) -> String {
     "\(count) \(unit)\(count == 1 ? "" : "s")"

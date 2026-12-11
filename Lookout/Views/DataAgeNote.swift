@@ -43,14 +43,12 @@ struct DataAgeNote: View {
   }
 
   /// The time of the reading, in ink, or nil without a reading.
-  private var stamp: Text? {
-    guard let stampText else { return nil }
-    return Text(stampText)
-      .fontWeight(.medium)
-      .foregroundStyle(Color.token(.ink))
+  private func stamp(_ text: String?) -> Text? {
+    text.map { Text($0).fontWeight(.medium).foregroundStyle(Color.token(.ink)) }
   }
 
   private func line(_ age: DataAge) -> some View {
+    let stampText = stampText
     // Side by side, or the age on a line of its own: at accessibility sizes, and for the stale
     // chip, which does not fit beside the time on a phone. One layout that changes axis, so each
     // part stays the same element as it grows (CONTRIBUTING, Accessibility).
@@ -62,7 +60,7 @@ struct DataAgeNote: View {
     return layout {
       HStack(spacing: .token(.s2)) {
         dot(stale: age.isStale)
-        stamp
+        stamp(stampText)
       }
       // The time keeps its line; the age's words wrap first when the two do not fit.
       .layoutPriority(1)

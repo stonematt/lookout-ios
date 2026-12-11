@@ -48,11 +48,6 @@ extension Format {
     time(Date(snapshotMs: ms), in: timeZone, format: "EEE, MMM d, h:mm a")
   }
 
-  /// A time as VoiceOver says it: the time, or `missing` for the screen's dash.
-  static func spokenTime(_ shown: String) -> String {
-    shown == missing ? spokenMissing : shown
-  }
-
   private static func time(_ date: Date, in timeZone: TimeZone?, format: String) -> String {
     guard let timeZone else { return missing }
     let formatter = DateFormatter()
