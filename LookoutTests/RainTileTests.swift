@@ -69,7 +69,9 @@ struct RainTileTests {
     #expect(content.now == slots.last, "the line ends in the now dot")
     #expect(content.now?.totalIn == 0.24)
     #expect(content.clock(slots[0].start) == "7:50 pm", "the axis reads station time")
-    #expect(RainTileContent.legend == ["rain each 5 min", "event total"])
+    #expect(content.legend == ["rain each 5 min", "event total"])
+    #expect(
+      content.chartDescription == "Rain each 5 minutes and the event total, last 3 hours")
   }
 
   @Test func drawsTheLastThreeHoursWhileRaining() throws {
@@ -120,6 +122,7 @@ struct RainTileTests {
     #expect(content.bars.isEmpty)
     #expect(content.line.isEmpty)
     #expect(content.now == nil)
+    #expect(content.legend == nil)
   }
 
   @Test func keepsItsNumbersWithoutTheChart() throws {

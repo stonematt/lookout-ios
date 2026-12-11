@@ -32,8 +32,11 @@ struct RainTileContent: Equatable {
   let slots: [Slot]?
   /// The station's time zone; nil when the snapshot names one the device does not know.
   let timeZone: TimeZone?
-  /// The chart's legend, as the board reads it: the bars, then the line.
-  static let legend = ["rain each 5 min", "event total"]
+  /// The chart's legend, the board's words with the snapshot's slot length: the bars, then the
+  /// line. Nil outside the story.
+  let legend: [String]?
+  /// What the chart shows, for VoiceOver; nil outside the story.
+  let chartDescription: String?
 
   init(snapshot: DashboardSnapshot) {
     let rain = snapshot.rainNow
@@ -47,6 +50,11 @@ struct RainTileContent: Equatable {
         Format.stationTime(rain.lastRainMs, in: $0, builtAtMs: snapshot.builtAtMs)
       } ?? Format.missing
     slots = rain.last3Hours.map(Self.slots)
+    legend = rain.last3Hours.map { ["rain each \($0.slotMinutes) min", "event total"] }
+    chartDescription = rain.last3Hours.map { story in
+      let hours = story.rainIn.count * story.slotMinutes / 60
+      return "Rain each \(story.slotMinutes) minutes and the event total, last \(hours) hours"
+    }
   }
 
   /// The slots with rain to draw as bars: a slot with no reading draws none.
@@ -113,12 +121,14 @@ struct RainTile: View {
       in: RoundedRectangle(cornerRadius: .token(.radiusTilePhone), style: .continuous))
   }
 
+  /// The event total and last rain, side by side or stacked.
   @ViewBuilder
   private var stats: some View {
     stat(content.eventTotal, label: "event total")
     stat(content.lastRain, label: content.lastRainLabel)
   }
 
+  /// One number with its label under it.
   private func stat(_ value: String, label: String) -> some View {
     VStack(alignment: .leading, spacing: 0) {
       Text(value)
@@ -131,11 +141,26 @@ struct RainTile: View {
     .accessibilityElement(children: .combine)
   }
 
-  // The bars and the line keep their own scales, as on the board: the tallest bar reaches the
-  // grid line, the event total the line's top. The floors keep a trace of rain from filling the chart.
+  // The board's display scaling (`storyChart` on the prototype board), placement only and no
+  // data decision: the bars and the line keep their own scales, the tallest bar reaching the grid
+  // line and the event total the line's top. The floors keep a trace of rain from filling the
+  // chart.
+  /// The grid line's height, the tallest bar's, as a fraction of the event total's top.
   private static let barTop = 0.77
+  /// The least rain the bars' scale spans, in inches.
   private static let barFloorIn = 0.02
+  /// The least event total the line's scale spans, in inches.
   private static let totalFloorIn = 0.05
+  /// The chart's height above the event total's top, room for the now label.
+  private static let headroom = 1.3
+  /// The board's 1-pixel gap between bars, as time: 30 seconds of a 5-minute slot.
+  private static let barGap: TimeInterval = 30
+  /// The board's stroke and mark sizes.
+  private static let lineWidth: CGFloat = 3.5
+  private static let nowRingSize: CGFloat = 180
+  private static let nowDotSize: CGFloat = 90
+  /// The most the chart grows to with the text.
+  private static let chartMaxHeight: CGFloat = 170
 
   private func chart(from start: Date, to end: Date) -> some View {
     let barScale = max(Self.barFloorIn, content.bars.compactMap(\.rainIn).max() ?? 0)
@@ -153,7 +178,7 @@ struct RainTile: View {
     }
     .chartXScale(domain: start...end)
     // Headroom above the event total, which ends at its highest, for the now label.
-    .chartYScale(domain: 0...1.3)
+    .chartYScale(domain: 0...Self.headroom)
     .chartYAxis(.hidden)
     .chartXAxis {
       AxisMarks(values: [start, middle, end]) { value in
@@ -163,11 +188,11 @@ struct RainTile: View {
         .foregroundStyle(Color.token(.ink3))
       }
     }
-    .frame(height: min(chartHeight, 170))
+    .frame(height: min(chartHeight, Self.chartMaxHeight))
     // Past this size the axis labels collide; the stats above carry the same values in full size.
     .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     .accessibilityElement(children: .ignore)
-    .accessibilityLabel("Rain each 5 minutes and the event total, last 3 hours")
+    .accessibilityLabel(content.chartDescription ?? "")
     .accessibilityValue("\(content.eventTotal) event total")
   }
 
@@ -176,7 +201,7 @@ struct RainTile: View {
   private func bars(scale barScale: Double) -> some ChartContent {
     ForEach(content.bars, id: \.start) { slot in
       let height: Double = (slot.rainIn ?? 0) / barScale * Self.barTop
-      let end: Date = slot.end.addingTimeInterval(-30)
+      let end: Date = slot.end.addingTimeInterval(-Self.barGap)
       RectangleMark(
         xStart: .value("Start", slot.start),
         xEnd: .value("End", end),
@@ -197,15 +222,15 @@ struct RainTile: View {
         series: .value("Run", slot.run)
       )
       .foregroundStyle(Color.token(.rainLine))
-      .lineStyle(StrokeStyle(lineWidth: 3.5, lineCap: .round, lineJoin: .round))
+      .lineStyle(StrokeStyle(lineWidth: Self.lineWidth, lineCap: .round, lineJoin: .round))
     }
     if let now = content.now, let total = now.totalIn {
       // The tile-coloured ring the board draws around the now dot.
       PointMark(x: .value("Time", now.middle), y: .value("Event total", total / totalScale))
-        .symbolSize(180)
+        .symbolSize(Self.nowRingSize)
         .foregroundStyle(Color.token(.tile))
       PointMark(x: .value("Time", now.middle), y: .value("Event total", total / totalScale))
-        .symbolSize(90)
+        .symbolSize(Self.nowDotSize)
         .foregroundStyle(Color.token(.now))
         .annotation(position: .topLeading, spacing: 0) {
           Text(Format.inches(total))
@@ -215,20 +240,27 @@ struct RainTile: View {
     }
   }
 
-  /// The board's axis: the start and middle of the 3 hours by the clock, then `now`.
+  /// The x axis's three marks, in the order the chart gives them.
+  private enum AxisMark: Int {
+    case start, middle, end
+  }
+
+  /// The board's axis: the start and middle of the story by the clock, then `now`.
   private func axisLabel(_ index: Int, _ date: Date?) -> String {
-    if index == 2 { return "now" }
+    if AxisMark(rawValue: index) == .end { return "now" }
     return date.flatMap(content.clock) ?? Format.missing
   }
 
+  /// Each axis label sits inside the chart: the first from its left edge, the last from its right.
   private func anchor(for index: Int) -> UnitPoint {
-    switch index {
-    case 0: .topLeading
-    case 2: .topTrailing
+    switch AxisMark(rawValue: index) {
+    case .start: .topLeading
+    case .end: .topTrailing
     default: .top
     }
   }
 
+  /// The legend under the chart; its items stack when they do not fit side by side.
   private var legend: some View {
     ViewThatFits(in: .horizontal) {
       HStack(spacing: .token(.s4)) { legendItems }
@@ -237,16 +269,21 @@ struct RainTile: View {
     .accessibilityHidden(true)
   }
 
+  /// The board's legend swatches: a bar square and a line stroke.
   @ViewBuilder
   private var legendItems: some View {
-    legendItem(RainTileContent.legend[0]) {
-      RoundedRectangle(cornerRadius: 1).fill(Color.token(.rainBar)).frame(width: 10, height: 10)
-    }
-    legendItem(RainTileContent.legend[1]) {
-      Capsule().fill(Color.token(.rainLine)).frame(width: 14, height: 3)
+    let labels = content.legend ?? []
+    if labels.count == 2 {
+      legendItem(labels[0]) {
+        RoundedRectangle(cornerRadius: 1).fill(Color.token(.rainBar)).frame(width: 10, height: 10)
+      }
+      legendItem(labels[1]) {
+        Capsule().fill(Color.token(.rainLine)).frame(width: 14, height: Self.lineWidth)
+      }
     }
   }
 
+  /// One legend item: its swatch, then its label.
   private func legendItem(_ label: String, @ViewBuilder swatch: () -> some View) -> some View {
     HStack(spacing: .token(.s2)) {
       swatch()
