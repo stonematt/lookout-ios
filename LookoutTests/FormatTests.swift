@@ -37,6 +37,7 @@ struct FormatTests {
     #expect(
       Format.server(URL(string: "https://lookout.stonecover.com")!) == "lookout.stonecover.com")
     #expect(Format.server(URL(string: "https://example.org/lookout")!) == "example.org/lookout")
+    #expect(Format.server(URL(string: "https://example.org:8443")!) == "example.org:8443")
   }
 
   @Test func countsStations() {

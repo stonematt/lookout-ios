@@ -160,6 +160,7 @@ Few, deep modules, in the `codebase-design` vocabulary:
 ### Design
 
 - Colours, type and spacing come from Lookout's design system tokens (`tokens.json` in Lookout), not from the site's CSS or from literals in a view (ADR-0003).
+  - Exception: Settings (`SettingsView`) is a stock grouped list in the system's colours and type, including the system red of its error glyph, as the prototype board draws it. It is system chrome, not a Lookout surface.
 
 ### iOS conventions
 

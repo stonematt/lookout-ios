@@ -6,7 +6,12 @@ struct OverviewView: View {
   let model: AppModel
   /// Settings is open. A DEBUG build opens it at launch with `-LookoutSettings YES`, so the
   /// simulator reaches it without a tap (CONTRIBUTING, "Setup").
-  @State var isShowingSettings = false
+  @State private var isShowingSettings: Bool
+
+  init(model: AppModel, isShowingSettings: Bool = false) {
+    self.model = model
+    _isShowingSettings = State(initialValue: isShowingSettings)
+  }
 
   var body: some View {
     NavigationStack {
@@ -42,7 +47,7 @@ struct OverviewView: View {
           StationMenu(
             stations: model.stationIndex?.stations ?? [], current: model.station,
             servers: model.servers, currentServer: model.server.baseURL,
-            stationCounts: model.servers.reduce(into: [:]) { $0[$1] = model.stationCount(on: $1) },
+            stationCounts: model.stationCounts,
             choose: { station in Task { await model.choose(station) } },
             open: { server in Task { await model.switch(to: server) } })
         }

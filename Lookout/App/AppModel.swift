@@ -28,9 +28,13 @@ final class AppModel {
   private let choices: StationChoiceStore
   private let saved: SnapshotStore
   private let serverList: ServerListStore
-  /// The server a `load()` is running for, so a second load of it waits its turn, while a load
-  /// for the server switched to starts at once.
+  /// The server a `load()` is running for, so a second load of it waits its turn. A switch clears
+  /// it, so the load for the server switched to always starts.
   private var loadingServer: URL?
+  /// Counts the loads started, so a load only clears `loadingServer` while it is the newest.
+  @ObservationIgnored private var loads = 0
+  /// Each listed server's station count, from the station index last read from it.
+  private(set) var stationCounts: [URL: Int] = [:]
   /// Counts the reads started by `load()`, `choose(_:)` and `switch(to:)`. A read applies its
   /// result only while it is the newest, so a slow read never draws over a station or a server
   /// chosen after it began.
@@ -46,6 +50,9 @@ final class AppModel {
     self.serverList = servers
     let listed = servers.servers
     self.servers = listed.contains(server.baseURL) ? listed : [server.baseURL] + listed
+    for url in self.servers {
+      stationCounts[url] = saved.stationIndex(on: url)?.stations.count
+    }
   }
 
   /// The snapshot on screen, if one loaded.
@@ -61,7 +68,9 @@ final class AppModel {
     let server = self.server
     guard loadingServer != server.baseURL else { return }
     loadingServer = server.baseURL
-    defer { if loadingServer == server.baseURL { loadingServer = nil } }
+    loads += 1
+    let thisLoad = loads
+    defer { if loads == thisLoad { loadingServer = nil } }
     // The index read takes no turn of its own: a station chosen while it runs keeps the screen,
     // and this load then reads the chosen station.
     var thisRequest = request
@@ -73,6 +82,7 @@ final class AppModel {
     do {
       let read = try await server.stationIndex()
       saved.saveStationIndex(read.document, on: server.baseURL)
+      stationCounts[server.baseURL] = read.value.stations.count
       // A switch to another server while the index was read leaves this load nothing to do.
       guard server.baseURL == self.server.baseURL else { return }
       stationIndex = read.value
@@ -118,6 +128,7 @@ final class AppModel {
     phase = .loading
     isOffline = false
     request += 1
+    loadingServer = nil
     await load()
   }
 
@@ -137,6 +148,7 @@ final class AppModel {
     // Added while this one was read: the list already holds it.
     guard !servers.contains(url) else { throw .alreadyListed }
     saved.saveStationIndex(read.document, on: url)
+    stationCounts[url] = read.value.stations.count
     servers.append(url)
     serverList.save(servers)
     return url
@@ -148,12 +160,6 @@ final class AppModel {
     guard url != server.baseURL else { return }
     servers.removeAll { $0 == url }
     serverList.save(servers)
-  }
-
-  /// The number of stations in the station index last read from `url`, if one was read.
-  func stationCount(on url: URL) -> Int? {
-    if url == server.baseURL, let stationIndex { return stationIndex.stations.count }
-    return saved.stationIndex(on: url)?.stations.count
   }
 
   /// The station to show from `index`: the one on screen, else the reader's last choice on this

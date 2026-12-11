@@ -5,7 +5,8 @@ import SwiftUI
 /// except the open server, so the list always holds one.
 ///
 /// It is a stock grouped list in system colours, as the prototype board draws it: Settings is
-/// system chrome, not a Lookout surface, so it takes no design tokens.
+/// system chrome, not a Lookout surface, so it takes no colour tokens (CONTRIBUTING, "Design").
+/// Its error glyph is the system red, as the board's is.
 struct SettingsView: View {
   let model: AppModel
 
@@ -64,7 +65,7 @@ struct SettingsView: View {
           Text(Format.server(server).replacing(".", with: ".\u{200B}"))
             .foregroundStyle(.primary)
             .accessibilityLabel(Format.server(server))
-          if let count = model.stationCount(on: server) {
+          if let count = model.stationCounts[server] {
             Text(Format.stations(count)).font(.footnote).foregroundStyle(.secondary)
           }
         }
@@ -117,7 +118,12 @@ struct SettingsView: View {
       case nil:
         EmptyView()
       }
-      Text("The address of a Lookout deployment. It is added once the app can read its stations.")
+      // As the board draws it, a failure stands alone: its words already say what to do.
+      if case .failed = outcome {
+      } else {
+        Text(
+          "The address of a Lookout server. It is added once the app can read its stations.")
+      }
     }
   }
 
@@ -125,11 +131,12 @@ struct SettingsView: View {
   private func add() {
     guard !isChecking else { return }
     isChecking = true
+    let submitted = address
     Task {
       do throws(AddServerFailure) {
-        let added = try await model.add(address)
-        outcome = .added(added, stations: model.stationCount(on: added) ?? 0)
-        address = ""
+        let added = try await model.add(submitted)
+        outcome = .added(added, stations: model.stationCounts[added] ?? 0)
+        if address == submitted { address = "" }
       } catch {
         outcome = .failed(error)
       }

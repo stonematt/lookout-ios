@@ -40,9 +40,9 @@ enum Format {
   }
 
   /// A server as the server list names it: its address without `https://`,
-  /// `lookout.stonecover.com`.
+  /// `lookout.stonecover.com`, `example.org:8443/lookout`.
   static func server(_ url: URL) -> String {
-    (url.host() ?? url.absoluteString) + url.path()
+    (url.host() ?? url.absoluteString) + (url.port.map { ":\($0)" } ?? "") + url.path()
   }
 
   /// A count of stations: `1 station`, `4 stations`.

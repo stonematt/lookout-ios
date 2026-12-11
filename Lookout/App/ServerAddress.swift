@@ -2,8 +2,8 @@ import Foundation
 
 /// Turns the address a reader types into a server's base URL, before the app reads it.
 enum ServerAddress {
-  /// The base URL `text` names: `https`, a host, and any path, without a trailing slash, query or
-  /// fragment. A bare host gets `https://`. An `http` address is refused: the app reads servers
+  /// The base URL `text` names: `https`, a host, any port and any path, without a trailing slash,
+  /// a user name or password, a query or a fragment. A bare host gets `https://`. An `http` address is refused: the app reads servers
   /// over HTTPS only, as App Transport Security requires by default.
   static func parse(_ text: String) throws(AddServerFailure) -> URL {
     let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -20,6 +20,8 @@ enum ServerAddress {
     }
     components.scheme = "https"
     components.host = host.lowercased()
+    components.user = nil
+    components.password = nil
     components.query = nil
     components.fragment = nil
     while components.path.hasSuffix("/") { components.path.removeLast() }

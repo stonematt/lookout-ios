@@ -38,7 +38,7 @@ struct ServerListTests {
 
     #expect(added == other)
     #expect(model.servers == [LookoutServer.defaultURL, other])
-    #expect(model.stationCount(on: other) == index.stations.count)
+    #expect(model.stationCounts[other] == index.stations.count)
     #expect(model.server.baseURL == LookoutServer.defaultURL)
   }
 
@@ -92,7 +92,7 @@ struct ServerListTests {
       try await model.add("http://lookout.example.org")
     }
     #expect(model.servers == [LookoutServer.defaultURL])
-    #expect(model.stationCount(on: other) == nil)
+    #expect(model.stationCounts[other] == nil)
     #expect(String(SettingsView.words(for: .notHTTPS).characters).contains("https://"))
   }
 
@@ -112,6 +112,7 @@ struct ServerListTests {
       "HTTPS://lookout.example.org/station-board?x=1#top",
       "https://lookout.example.org/station-board"
     ),
+    ("https://reader:secret@lookout.example.org:8443/", "https://lookout.example.org:8443"),
   ])
   func anAddressBecomesTheServersBaseURL(typed: String, base: String) throws {
     #expect(try ServerAddress.parse(typed) == URL(string: base)!)
@@ -223,6 +224,40 @@ struct ServerListTests {
     #expect(model.snapshot != nil)
     #expect(saved.stationIndex(on: LookoutServer.defaultURL) != nil)
     #expect(saved.stationIndex(on: other) != nil)
+  }
+
+  @Test func aServerNoLongerListedIsNotOpenedAtLaunch() async throws {
+    let servers = ServerListStore.fresh()
+    let first = try liveModel(servers: servers)
+    try await first.add("https://lookout.example.org")
+    await first.switch(to: other)
+    servers.save([LookoutServer.defaultURL])
+
+    #expect(servers.current == LookoutServer.defaultURL)
+  }
+
+  @Test func switchingBackWhileTheFirstReadIsHeldStillLoads() async throws {
+    let servers = ServerListStore.fresh()
+    servers.save([LookoutServer.defaultURL, other])
+    let gate = Gate()
+    let model = AppModel(
+      server: LookoutServer(
+        transport: HeldTransport(
+          inner: try FixtureTransport(directory: Fixtures.liveDirectory), gate: gate)),
+      choices: .fresh(), saved: .fresh(), servers: servers)
+    let first = Task { await model.load() }
+    await gate.untilHeld()
+
+    // Away and back while the first read is still held: the last switch must load for itself.
+    let away = Task { await model.switch(to: other) }
+    let back = Task { await model.switch(to: LookoutServer.defaultURL) }
+    await gate.release()
+    await first.value
+    await away.value
+    await back.value
+
+    #expect(model.server.baseURL == LookoutServer.defaultURL)
+    #expect(model.snapshot?.station.mac == model.stationIndex?.defaultStation?.mac)
   }
 
   // MARK: Helpers
