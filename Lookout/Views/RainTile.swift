@@ -132,7 +132,7 @@ struct RainTile: View {
   }
 
   // The bars and the line keep their own scales, as on the board: the tallest bar reaches the
-  // grid line, the event total the top. The floors keep a trace of rain from filling the chart.
+  // grid line, the event total the line's top. The floors keep a trace of rain from filling the chart.
   private static let barTop = 0.77
   private static let barFloorIn = 0.02
   private static let totalFloorIn = 0.05
@@ -148,40 +148,12 @@ struct RainTile: View {
       RuleMark(y: .value("Base", 0))
         .foregroundStyle(Color.token(.ruleStrong))
         .lineStyle(StrokeStyle(lineWidth: 1))
-      ForEach(content.bars, id: \.start) { slot in
-        BarMark(
-          xStart: .value("Start", slot.start),
-          xEnd: .value("End", slot.end.addingTimeInterval(-30)),
-          y: .value("Rain each 5 min", (slot.rainIn ?? 0) / barScale * Self.barTop)
-        )
-        .foregroundStyle(Color.token(.rainBar))
-      }
-      ForEach(content.line, id: \.start) { slot in
-        LineMark(
-          x: .value("Time", slot.middle),
-          y: .value("Event total", (slot.totalIn ?? 0) / totalScale),
-          series: .value("Run", slot.run)
-        )
-        .foregroundStyle(Color.token(.rainLine))
-        .lineStyle(StrokeStyle(lineWidth: 3.5, lineCap: .round, lineJoin: .round))
-      }
-      if let now = content.now, let total = now.totalIn {
-        // The tile-coloured ring the board draws around the now dot.
-        PointMark(x: .value("Time", now.middle), y: .value("Event total", total / totalScale))
-          .symbolSize(180)
-          .foregroundStyle(Color.token(.tile))
-        PointMark(x: .value("Time", now.middle), y: .value("Event total", total / totalScale))
-          .symbolSize(90)
-          .foregroundStyle(Color.token(.now))
-          .annotation(position: .leading, spacing: 6) {
-            Text(Format.inches(total))
-              .lexend(.annotation, relativeTo: .caption)
-              .foregroundStyle(Color.token(.now))
-          }
-      }
+      bars(scale: barScale)
+      line(scale: totalScale)
     }
     .chartXScale(domain: start...end)
-    .chartYScale(domain: 0...1.08)
+    // Headroom above the event total, which ends at its highest, for the now label.
+    .chartYScale(domain: 0...1.3)
     .chartYAxis(.hidden)
     .chartXAxis {
       AxisMarks(values: [start, middle, end]) { value in
@@ -197,6 +169,50 @@ struct RainTile: View {
     .accessibilityElement(children: .ignore)
     .accessibilityLabel("Rain each 5 minutes and the event total, last 3 hours")
     .accessibilityValue("\(content.eventTotal) event total")
+  }
+
+  /// Rain each 5 minutes: a bar for each slot that rained, none for a slot with no reading.
+  @ChartContentBuilder
+  private func bars(scale barScale: Double) -> some ChartContent {
+    ForEach(content.bars, id: \.start) { slot in
+      let height: Double = (slot.rainIn ?? 0) / barScale * Self.barTop
+      let end: Date = slot.end.addingTimeInterval(-30)
+      RectangleMark(
+        xStart: .value("Start", slot.start),
+        xEnd: .value("End", end),
+        yStart: .value("Base", 0.0),
+        yEnd: .value("Rain each 5 min", height)
+      )
+      .foregroundStyle(Color.token(.rainBar))
+    }
+  }
+
+  /// The event-total line, ending in the now dot with its label.
+  @ChartContentBuilder
+  private func line(scale totalScale: Double) -> some ChartContent {
+    ForEach(content.line, id: \.start) { slot in
+      LineMark(
+        x: .value("Time", slot.middle),
+        y: .value("Event total", (slot.totalIn ?? 0) / totalScale),
+        series: .value("Run", slot.run)
+      )
+      .foregroundStyle(Color.token(.rainLine))
+      .lineStyle(StrokeStyle(lineWidth: 3.5, lineCap: .round, lineJoin: .round))
+    }
+    if let now = content.now, let total = now.totalIn {
+      // The tile-coloured ring the board draws around the now dot.
+      PointMark(x: .value("Time", now.middle), y: .value("Event total", total / totalScale))
+        .symbolSize(180)
+        .foregroundStyle(Color.token(.tile))
+      PointMark(x: .value("Time", now.middle), y: .value("Event total", total / totalScale))
+        .symbolSize(90)
+        .foregroundStyle(Color.token(.now))
+        .annotation(position: .topLeading, spacing: 0) {
+          Text(Format.inches(total))
+            .lexend(.annotation, relativeTo: .caption)
+            .foregroundStyle(Color.token(.now))
+        }
+    }
   }
 
   /// The board's axis: the start and middle of the 3 hours by the clock, then `now`.
