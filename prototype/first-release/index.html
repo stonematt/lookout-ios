@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Lookout for iOS: prototype board</title>
-<meta name="claude:search" content="A board of iPhone, iPad and widget mock-ups for a native weather-station dashboard app, drawn at true device size from a live station snapshot. Shows the Overview with the current reading against the usual band, a tile zoom, a station menu, the iPad grid, and Home Screen and Lock Screen widgets. A design prototype in dark slate with one orange accent.">
+<meta name="claude:search" content="A board of iPhone mock-ups for the first release of a native weather-station dashboard app, drawn at true device size from a live station snapshot. Shows the Overview with the current reading against the usual band, a stale and an offline snapshot, large Dynamic Type, a tile zoom, a station menu and Settings. The iPad grid and widgets are kept below, marked as coming later. Dark slate with one orange accent.">
 
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -148,6 +148,74 @@ svg text{font-family:"Lexend Variable",Lexend,system-ui,sans-serif;fill:var(--in
 .meter .track{flex:1;height:4px;border-radius:2px;background:var(--rule);position:relative}
 .meter .track i{position:absolute;left:0;top:0;bottom:0;border-radius:2px;background:var(--rain-bar)}
 .meter .v{width:92px;text-align:right;font-variant-numeric:tabular-nums}
+
+/* stale snapshot: the web's masthead rule, translated (hollow dot, hatched chip) */
+.live{flex-wrap:wrap}
+.live.stale .dot{background:transparent;box-shadow:inset 0 0 0 1.5px var(--ink-3)}
+.live .chip{display:inline-flex;align-items:center;gap:6px;font-weight:600;padding:0 8px;border:1px solid var(--rule-strong);border-radius:999px;color:var(--ink-2);white-space:nowrap}
+.live .chip::before{content:"";width:12px;height:12px;border-radius:3px;background:repeating-linear-gradient(135deg,var(--hatch) 0 2px,var(--ground) 2px 6px)}
+.section>h3{font-size:18px;font-weight:700;margin-bottom:6px}
+.offnote{font-size:14px;line-height:20px;color:var(--ink-2);margin-top:4px}
+.basis{font-size:12px;line-height:1.4;margin-top:4px;color:var(--ink-on-now)}
+.sright{text-align:right}
+.sfind{font-size:15px;font-weight:500}
+.sstand{font-size:13px}
+.srow{display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
+
+/* large Dynamic Type (accessibility 3): text scales with the system size;
+   the hero number scales relative to the large title, capped; chart labels scale less */
+.ax .kicker{font-size:30px;line-height:38px}
+.ax .display{font-size:112px}
+.ax .hero-top{flex-direction:column;gap:14px}
+.ax .hero-top .stats{flex-direction:row;gap:36px;text-align:left;padding-top:0}
+.ax .stat{font-size:46px;line-height:1.15}
+.ax .stat small{font-size:28px;line-height:1.25}
+.ax .finding{font-size:38px;line-height:1.25}
+.ax .rainline,.ax .stand{font-size:32px;line-height:1.3}
+.ax .basis{font-size:28px;line-height:1.3;margin-top:8px}
+.ax .lead{font-size:42px;line-height:1.25}
+.ax .fact{font-size:60px}
+.ax .fact .u{font-size:30px}
+.ax .legend{font-size:28px;line-height:34px;gap:10px}
+.ax .legend i{width:24px;height:16px}.ax .legend i.line{width:24px;border-top-width:5px;height:0}.ax .legend i.bar{width:16px;height:16px}
+.ax .tile{padding:20px}
+.ax .live{font-size:33px;line-height:42px;gap:12px;align-items:flex-start;flex-wrap:nowrap}
+.ax .live>span:not(.dot){min-width:0}
+.ax .live.stale{flex-wrap:wrap}
+.ax .live.stale .chip{margin-left:28px}
+.ax .live .dot{width:16px;height:16px;margin-top:13px;flex:none}
+.ax .live .chip::before{width:22px;height:22px}
+.ax .live .chip{padding:0 12px;gap:10px}
+.ax .offnote{font-size:33px;line-height:42px}
+.ax svg text{font-size:24px}
+.ax .tile.now svg text.lbl-now,.ax svg text.lbl-now{font-size:26px;stroke-width:6px}
+.ax .ring{width:18px;height:18px;border-width:3px}
+.ax .srow{flex-direction:column;align-items:flex-start;gap:8px}
+.ax .sright{text-align:left}
+.ax .sfind{font-size:36px}.ax .sstand{font-size:30px}
+.ax .meter{display:grid;grid-template-columns:1fr;gap:8px;font-size:30px;line-height:38px;margin-top:20px}
+.ax .meter .lab{width:auto}.ax .meter .v{width:auto;text-align:left}
+.ax .meter .track{height:10px;border-radius:5px}.ax .meter .track i{border-radius:5px}
+.ax .nav .large{font-size:48px;line-height:56px;letter-spacing:.3px}
+
+/* Settings: a system grouped list in a sheet */
+.setsheet{position:absolute;left:0;right:0;top:62px;bottom:0;border-radius:38px 38px 0 0;background:var(--g-bg);overflow:hidden;z-index:30;color:var(--sys-label)}
+.setsheet .sbar{position:relative;height:60px;display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:600}
+.setsheet .sbar .donebtn{position:absolute;right:12px;top:8px}
+.setsheet .grp{margin:0 16px}
+.setsheet .gh{font-size:13px;line-height:18px;color:var(--sys-2);padding:0 16px 7px;margin-top:28px}
+.setsheet .gf{font-size:13px;line-height:18px;color:var(--sys-2);padding:7px 16px 0}
+.setsheet .cells{background:var(--g-cell);border-radius:26px;overflow:hidden}
+.setsheet .cell{min-height:48px;padding:6px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:17px;line-height:22px}
+.setsheet .cell+.cell{border-top:.5px solid var(--menu-sep)}
+.setsheet .cell .s{font-size:13px;line-height:17px;color:var(--sys-2)}
+.setsheet .field{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.setsheet .field.err{font-weight:400}
+.setsheet .gf b{font-weight:600;color:var(--sys-label)}
+.setsheet .sample{margin-left:0}
+.theme-dark{--g-bg:#1c1c1e;--g-cell:#2c2c2e}
+.theme-light{--g-bg:#f2f2f7;--g-cell:#ffffff}
+.navbtns{display:flex;gap:8px}
 
 /* sources */
 .sources{padding:32px 16px 0}

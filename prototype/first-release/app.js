@@ -39,7 +39,6 @@
   };
   const station = (s) => s.name; /* names show as the station index spells them, as on the web */
   const NAME = station(S.station);
-  const cityOf = (tz) => tz.split("/")[1].replace("_", " ");
   const ago = (ms) => { const m = Math.floor((BUILT - ms) / 60000); return m < 180 ? (m < 60 ? m + " min" : Math.floor(m / 60) + " h " + (m % 60) + " m") : durShort(BUILT - ms); };
   /* the now rule stands off a data fill: segments between gaps, each gap [a, b] in y */
   const nowRule = (x, y0, y1, gaps) => { let g = "", cur = y0; gaps.sort((p, q) => p[0] - q[0]).forEach(([a, b]) => { if (a > cur) g += `<line class="c-nowrule" x1="${x}" x2="${x}" y1="${cur}" y2="${a}"/>`; cur = Math.max(cur, b); }); if (y1 > cur) g += `<line class="c-nowrule" x1="${x}" x2="${x}" y1="${cur}" y2="${y1}"/>`; return g; };
@@ -63,9 +62,9 @@
   }
   const band = TC.usual_band.hours;
   function dayChart(o) {
-    const W = o.w, left = o.yLabels === false ? 6 : 34, right = 10, top = o.top ?? 22, ph = o.ph;
+    const W = o.w, left = o.yLabels === false ? 6 : 34, right = 10, top = o.top ?? (o.ax ? 36 : 22), ph = o.ph;
     const rainH = o.rain === false ? 0 : 16;
-    const axisH = o.axis === false ? 0 : 20;
+    const axisH = o.axis === false ? 0 : o.ax ? 34 : 20;
     const gap = rainH ? 8 : 0;
     const H = top + ph + gap + rainH + axisH + 2;
     const vals = [...band.map((b) => b.q1), ...band.map((b) => b.q3), ...slots.filter((s) => s.t !== null).map((s) => s.t)];
@@ -101,7 +100,7 @@
     }
     if (axisH) {
       (W < 200 ? [[0, "12a"], [6, "6a"], [12, "noon"], [18, "6p"]] : [[0, "12 am"], [6, "6 am"], [12, "noon"], [18, "6 pm"]]).forEach(([h, t], i) => {
-        g += `<text x="${x(h)}" y="${yy + 16}" text-anchor="${i === 0 ? "start" : "middle"}">${t}</text>`;
+        g += `<text x="${x(h)}" y="${yy + (o.ax ? 27 : 16)}" text-anchor="${i === 0 ? "start" : "middle"}">${t}</text>`;
       });
     }
     return { svg: svg(W, H, g), h: H };
@@ -118,14 +117,14 @@
 
   function hero(o = {}) {
     const w = o.w ?? 329;
-    const ch = dayChart({ w, ph: o.ph ?? 150 });
+    const ch = dayChart({ w, ph: o.ph ?? 150, ...(o.ax ? { yLabels: false, ax: true } : {}) });
     return `<div class="tile now" style="${o.style || ""}">
       <div class="hero-top"><div><div class="display">${Math.round(C.temperature_f)}°</div></div>
         <div class="stats"><div class="stat">${deg(TODAYP.high)}<small>high today</small></div><div class="stat">${deg(TODAYP.low)}<small>low today</small></div></div></div>
       <div class="finding" style="margin-top:12px">${deltaLine}</div>
       <div class="rainline">Rain today ${inch(rainToday)} in · yesterday ${inch(rainYesterday)} in</div>
       <div style="margin-top:12px;margin-left:-0px">${ch.svg}</div>
-      <div class="stand" style="font-size:12px;line-height:1.4;margin-top:4px;color:var(--ink-on-now)">${bandBasis}</div>
+      <div class="stand basis">${bandBasis}</div>
     </div>`;
   }
 
@@ -137,8 +136,8 @@
   const wyTotal = wyCum[wyCum.length - 1];
   const U2D = S.rain_tab.usual_to_date;
   const wh7 = S.wet_hours.last_7_days, wh30 = S.wet_hours.last_30_days;
-  function storyChart(w) {
-    const h = 96, left = 4, right = 10, top = 8, base = 68;
+  function storyChart(w, ax) {
+    const h = ax ? 150 : 96, left = 4, right = 10, top = ax ? 34 : 8, base = ax ? 118 : 68;
     const n = L3.rain_in.length;
     const x = sc(0, n, left, w - right);
     const maxBar = Math.max(0.02, ...L3.rain_in);
@@ -149,21 +148,24 @@
     const line = L3.total_in.map((v, i) => [x(i + 0.5), yt(v)]);
     g += `<polyline class="c-rainline" points="${pts(line)}"/>` + nowDot(line[n - 1][0], line[n - 1][1]);
     const t0 = L3.start_ms;
-    [[0, clock(t0)], [n / 2, clock(t0 + (n / 2) * 5 * 60000)]].forEach(([i, t], k) => (g += `<text x="${x(i)}" y="${base + 18}" text-anchor="${k ? "middle" : "start"}">${t}</text>`));
-    g += `<text x="${w - right}" y="${base + 18}" text-anchor="end">now</text>`;
+    [[0, clock(t0)], [n / 2, clock(t0 + (n / 2) * 5 * 60000)]].forEach(([i, t], k) => (g += `<text x="${x(i)}" y="${base + (ax ? 28 : 18)}" text-anchor="${k ? "middle" : "start"}">${t}</text>`));
+    g += `<text x="${w - right}" y="${base + (ax ? 28 : 18)}" text-anchor="end">now</text>`;
     g += `<text class="lbl-now" x="${line[n - 1][0] - 10}" y="${line[n - 1][1] - 9}" text-anchor="end">${inch(L3.total_in[n - 1])} in</text>`;
     return svg(w, h, g);
   }
   function rainTile(o = {}) {
     const w = o.w ?? 329;
     const since = clock(RN.event_start_ms);
-    const story = RN.raining
+    /* a stale snapshot has no honest "ago": it counts from the build, so say the time instead */
+    const story = o.stale && !RN.raining
+      ? `Rain stopped at ${clock(RN.last_rain_ms)} · <b style="font-weight:600">${inch(RN.event_total_in)} in</b> since ${since}`
+      : RN.raining
       ? `Raining · <b style="font-weight:600">${inch(RN.event_total_in)} in</b> since ${since}`
       : `Rain stopped ${ago(RN.last_rain_ms)} ago · <b style="font-weight:600">${inch(RN.event_total_in)} in</b> since ${since}`;
     const season = `<div class="season" style="${o.wide ? "margin-top:0;padding-top:0;border:0" : ""}">
-      <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px">
+      <div class="srow">
         <div><div class="kicker">Rain since Oct 1</div><div class="fact" style="margin-top:4px">${inch(wyTotal)}<span class="u">in</span></div></div>
-        <div style="text-align:right"><div class="finding" style="font-size:15px;font-weight:500">${U2D.verdict} than usual</div><div class="stand" style="font-size:13px">usual by now ${inch(U2D.usual_in)} in</div></div></div>
+        <div class="sright"><div class="finding sfind">${U2D.verdict} than usual</div><div class="stand sstand">usual by now ${inch(U2D.usual_in)} in</div></div></div>
       <div class="meter"><span class="lab">Last 7 days</span><span class="track"><i style="width:${(wh7.wet_hours / wh7.countable_hours) * 100}%"></i></span><span class="v">${wh7.wet_hours} of ${wh7.countable_hours} h wet</span></div>
       <div class="meter"><span class="lab">Last 30 days</span><span class="track"><i style="width:${(wh30.wet_hours / wh30.countable_hours) * 100}%"></i></span><span class="v">${wh30.wet_hours} of ${wh30.countable_hours} h wet</span></div>
     </div>`;
@@ -171,7 +173,7 @@
     return `<div class="tile" style="${o.style || ""}">
       <div class="kicker" style="display:flex;align-items:center;gap:8px"><span class="ring ${RN.raining ? "live" : ""}"></span>${RN.raining ? "Raining" : "Rain"}</div>
       <div class="lead" style="margin-top:8px">${story}</div>
-      <div style="margin-top:12px">${storyChart(cw)}</div>
+      <div style="margin-top:12px">${storyChart(cw, o.ax)}</div>
       <div style="display:flex;gap:16px;margin-top:2px"><span class="legend"><i class="bar"></i>rain each 5 min</span><span class="legend"><i class="line"></i>event total</span></div>
       ${o.noSeason ? "" : season}
     </div>`;
@@ -295,9 +297,9 @@
     chevdown: `<svg width="14" height="9" viewBox="0 0 14 9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m1.5 1.5 5.5 5.5 5.5-5.5"/></svg>`,
     drop: `<svg width="13" height="16" viewBox="0 0 13 16" fill="currentColor"><path d="M6.5 0c.3.3 6 6.2 6 9.7a6 6 0 0 1-12 0C.5 6.2 6.2.3 6.5 0Z"/></svg>`,
   };
-  const status = (time) => `<div class="statusbar"><span>${time}</span><span class="r">
-    <svg width="18" height="12" viewBox="0 0 18 12" fill="currentColor"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg>
-    <svg width="17" height="12" viewBox="0 0 17 12" fill="currentColor"><path d="M8.5 2.3c2.4 0 4.6.9 6.3 2.5l1-1.1A10.4 10.4 0 0 0 8.5.8 10.400 10.400 0 0 0 1.200 3.700l1 1.100a8.900 8.900 0 0 1 6.300-2.500Zm0 3.500c1.400 0 2.700.5 3.700 1.400l1-1.100a7.300 7.300 0 0 0-9.500 0l1 1.100c1-.9 2.300-1.400 3.800-1.400Zm0 3.300c.7 0 1.300.3 1.800.7L8.500 11.700 6.700 9.800c.5-.4 1.100-.7 1.800-.7Z"/></svg>
+  const status = (time, off) => `<div class="statusbar"><span>${time}</span><span class="r">
+    ${off ? `<span style="font-size:13px;font-weight:600">No Service</span>` : `<svg width="18" height="12" viewBox="0 0 18 12" fill="currentColor"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg>
+    <svg width="17" height="12" viewBox="0 0 17 12" fill="currentColor"><path d="M8.5 2.3c2.4 0 4.6.9 6.3 2.5l1-1.1A10.4 10.4 0 0 0 8.5.8 10.400 10.400 0 0 0 1.200 3.700l1 1.100a8.900 8.900 0 0 1 6.300-2.500Zm0 3.500c1.400 0 2.700.5 3.700 1.400l1-1.100a7.300 7.300 0 0 0-9.500 0l1 1.100c1-.9 2.300-1.400 3.800-1.400Zm0 3.300c.7 0 1.300.3 1.800.7L8.500 11.700 6.700 9.800c.5-.4 1.100-.7 1.800-.7Z"/></svg>`}
     <svg width="27" height="13" viewBox="0 0 27 13" fill="none"><rect x=".5" y=".5" width="22" height="12" rx="3.800" stroke="currentColor" opacity=".4"/><rect x="2" y="2" width="19" height="9" rx="2.500" fill="currentColor"/><path d="M24 4.500v4c.8-.3 1.500-1.100 1.500-2s-.7-1.700-1.500-2Z" fill="currentColor" opacity=".5"/></svg></span></div>`;
   const ipadStatus = (time) => `<div class="statusbar"><span class="l"><span>${time}</span><span>${f(BUILT, { weekday: "short", month: "short", day: "numeric" })}</span></span><span class="r">
     <svg width="17" height="12" viewBox="0 0 17 12" fill="currentColor"><path d="M8.5 2.3c2.4 0 4.6.9 6.3 2.5l1-1.1A10.4 10.4 0 0 0 8.5.8 10.400 10.400 0 0 0 1.200 3.700l1 1.100a8.900 8.900 0 0 1 6.300-2.500Zm0 3.500c1.400 0 2.700.5 3.700 1.400l1-1.100a7.300 7.300 0 0 0-9.500 0l1 1.100c1-.9 2.300-1.400 3.800-1.400Zm0 3.300c.7 0 1.300.3 1.800.7L8.500 11.700 6.700 9.800c.5-.4 1.100-.7 1.800-.7Z"/></svg><span>100%</span>
@@ -305,32 +307,68 @@
   const devClock = clock(BUILT).replace(" pm", "").replace(" am", "");
 
   /* ---------- live line ---------- */
+  /* The stale rule is the web's, not the snapshot's: web/src/format.ts STALE_AFTER_MS = 15 min, words from dataAge().
+     Nothing in the snapshot carries it, so this prototype copies it and flags it as an open question. */
+  const STALE_AFTER_MS = 15 * 60000;
   const age = Math.round((BUILT - S.observed_at_ms) / 60000);
-  const liveLine = `<div class="live"><span class="dot"></span><span><b>${stamp(S.observed_at_ms)}</b> · ${age} min ago</span></div>`;
+  function liveLine(st) {
+    if (!st) return `<div class="live"><span class="dot"></span><span><b>${stamp(S.observed_at_ms)}</b> · ${age} min ago</span></div>`;
+    const ageMs = Math.max(0, st.nowMs - S.observed_at_ms);
+    const stale = ageMs > STALE_AFTER_MS;
+    const line = stale
+      ? `<span><b>${stamp(S.observed_at_ms)}</b></span><span class="chip">Stale: ${dur(ageMs)} old</span>`
+      : `<span><b>${stamp(S.observed_at_ms)}</b> · ${dur(ageMs)} ago</span>`;
+    return `<div class="live${stale ? " stale" : ""}"><span class="dot"></span>${line}</div>${st.offline ? `<div class="offnote">Offline. Showing the last saved snapshot.</div>` : ""}`;
+  }
+  const gearPts = Array.from({ length: 16 }, (_, i) => { const r = i % 2 ? 7.6 : 10.2, a = (i / 16) * 2 * Math.PI - Math.PI / 16; return (11 + r * Math.cos(a)).toFixed(2) + "," + (11 + r * Math.sin(a)).toFixed(2); }).join(" ");
+  G.gear = `<svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><polygon points="${gearPts}"/><circle cx="11" cy="11" r="3"/></svg>`;
 
   /* ---------- station menu ---------- */
   function menu(top, right) {
     return `<div class="scrim"></div><div class="menu" style="top:${top}px;right:${right}px"><div class="mh">Stations</div>${STATIONS.stations
-      .map((s) => `<div class="mi"><div><div class="n">${station(s)}</div><div class="s">${cityOf(s.tz)}</div></div>${s.mac === S.station.mac ? G.check : ""}</div>`)
+      .map((s) => `<div class="mi"><div><div class="n">${station(s)}</div></div>${s.mac === S.station.mac ? G.check : ""}</div>`)
       .join("")}</div>`;
   }
 
   /* ---------- phone frames ---------- */
+  const navBtns = `<div class="navbtns"><button class="sysbtn" aria-label="Settings">${G.gear}</button><button class="sysbtn" aria-label="Stations">${G.updown}</button></div>`;
   function phoneOverview(o) {
     const theme = o.theme || "dark";
     const inline = !!o.scroll;
+    const st = o.stale;
+    const ax = !!o.ax;
     const body = `<div class="scroll" id="${o.id}">
-      <div style="height:152px"></div>
-      <div class="pad">${liveLine}</div>
-      <div class="pad" style="margin-top:12px">${hero({ style: "" })}</div>
-      <div class="pad" style="margin-top:12px">${rainTile()}</div>
-      <div class="pad" style="margin-top:12px">${mosaic()}</div>
+      <div style="height:${ax ? 188 : 152}px"></div>
+      <div class="pad">${liveLine(st)}</div>
+      <div class="pad" style="margin-top:12px">${hero({ ax })}</div>
+      <div class="pad" style="margin-top:12px">${rainTile({ ax, stale: !!st })}</div>
       ${sources()}
       <div style="height:${34 + 40}px"></div></div>`;
     const nav = inline
-      ? `<div class="nav inline sys"><div class="t-inline">${NAME}</div><div class="row1"><span></span><button class="sysbtn" aria-label="Stations">${G.updown}</button></div></div>`
-      : `<div class="nav sys"><div class="row1"><span></span><button class="sysbtn" aria-label="Stations">${G.updown}</button></div><div class="large">${NAME}</div></div>`;
-    return `<div class="device phone"><div class="screen theme-${theme}" data-scroll="${o.scroll || ""}" data-id="${o.id}">${body}${nav}${status(devClock)}<div class="island"></div>${o.menu ? menu(111, 16) : ""}<div class="homebar"></div></div></div>`;
+      ? `<div class="nav inline sys"><div class="t-inline">${NAME}</div><div class="row1"><span></span>${navBtns}</div></div>`
+      : `<div class="nav sys"><div class="row1"><span></span>${navBtns}</div><div class="large">${NAME}</div></div>`;
+    const time = st ? clock(st.nowMs).replace(" pm", "").replace(" am", "") : devClock;
+    return `<div class="device phone"><div class="screen theme-${theme}${ax ? " ax" : ""}" data-scroll="${o.scroll || ""}" data-id="${o.id}">${body}${nav}${status(time, st && st.offline)}<div class="island"></div>${o.menu ? menu(111, 16) : ""}<div class="homebar"></div></div></div>`;
+  }
+
+  /* ---------- Settings (a sheet from the gear in the nav bar) ---------- */
+  const DEFAULT_SERVER = "https://lookout.stonecover.com";
+  function phoneSettings(o) {
+    const ok = o.state === "ok";
+    const server = ok ? DEFAULT_SERVER : o.server;
+    const stationRows = STATIONS.stations.map((s) => `<div class="cell"><div>${station(s)}</div></div>`).join("");
+    const result = ok
+      ? `<div class="gh">Stations on this server</div><div class="cells">${stationRows}</div><div class="gf">${STATIONS.stations.length} stations, read from the station index.</div>`
+      : `<div class="gf"><b>Could not read a station index from this address.</b> Check the address, and that it is a Lookout server. The app keeps using ${DEFAULT_SERVER}.</div>`;
+    return `<div class="device phone"><div class="screen theme-dark" data-id="${o.id}">
+      <div style="position:absolute;inset:0;background:#000"></div>
+      <div class="setsheet sys"><div class="sbar">Settings<span class="donebtn">Done</span></div>
+        <div class="gh" style="margin-top:12px">Lookout server</div>
+        <div class="grp" style="margin:0 16px"><div class="cells"><div class="cell"><span class="field">${server}</span></div></div></div>
+        <div class="gf" style="margin:0 16px 0">The address of a Lookout deployment. The app reads its stations and snapshots from here.</div>
+        <div class="grp">${result}</div>
+      </div>
+      ${status(devClock)}<div class="island"></div><div class="homebar"></div></div></div>`;
   }
 
   /* ---------- zoom content (Temperature) ---------- */
@@ -418,7 +456,7 @@
          <div class="zoom" style="padding-top:16px;height:678px;overflow:hidden">${zoomBody(608).replace('class="head"', 'class="head" style="padding:0 16px"')}</div></div>`
       : "";
     return `<div class="device ipad"><div class="screen theme-dark" data-id="ipad${withSheet ? "z" : ""}">
-      <div style="position:absolute;left:24px;right:24px;top:74px">${liveLine}
+      <div style="position:absolute;left:24px;right:24px;top:74px">${liveLine()}
         <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:14px"><div>${ipadHero()}</div><div>${ipadRain()}</div></div>
         <div style="margin-top:16px">${tiles}</div></div>
       ${topbar}${ipadStatus(devClock)}${sheet}<div class="homebar"></div></div></div>`;
@@ -506,6 +544,7 @@
   }
 
   /* ---------- the board ---------- */
+  const OLD_NOW = S.observed_at_ms + 65 * 60000, OFF_NOW = S.observed_at_ms + 41 * 60000; /* sample phone clocks */
   const fig = (device, cap, cw = 420) => `<figure class="fig" style="--cw:${cw}px">${device}<figcaption>${cap}</figcaption></figure>`;
   const board = document.getElementById("board");
   board.innerHTML = `
@@ -513,18 +552,30 @@
   <p>Throwaway HTML at true point size (1 css px = 1 pt). Values are read from the published snapshots for ${NAME} (built ${stamp(BUILT)} station time, schema ${S.schema_version}); nothing is a forecast. <b>Open:</b> the finding sentences (\"+12\u00b0 on usual for 10 pm\", \"Rain stopped 2 h 55 m ago\") are worded by this prototype, because snapshot v5 carries none; a native app would need Lookout to publish them (lookout-ios ADR-0002; raised on lookout#802). The snapshot's live widget view is <b>${S.widget_view}</b> and its feature is <b>${S.feature.kind}</b>. Lookout's colours and Lexend carry the content; SF Pro carries the system chrome.</p></header>
 
   <section class="section"><h2>iPhone, 393 x 852 pt</h2>
-  <p class="lede">Overview as a single scroll: station name as the large title, station menu in the nav bar, live line, now tile, the rain tile (rain leads while the last rain is within 3 hours), then the mosaic and sources.</p>
+  <p class="lede">Overview as a single scroll: station name as the large title, Settings and the station menu in the nav bar, live line, now tile, the rain tile (rain leads while the last rain is within 3 hours), then sources. The mosaic is not in the first release.</p>
   <div class="row">
-    ${fig(phoneOverview({ id: "ph-top" }), "<b>Overview, top, dark.</b> Large title with a pull-down station menu button. The hero fills the first screen; the rain tile starts at the fold. Station names show exactly as the station index spells them, as the web does.")}
-    ${fig(phoneOverview({ id: "ph-mid", scroll: 830 }), "<b>Overview, scrolled to the mosaic.</b> The large title collapses to an inline title over a system material bar. <span class='q'>Release one ships the now tile, the rain tile and the temperature zoom. The mosaic is drawn for later releases.</span>")}
+    ${fig(phoneOverview({ id: "ph-top" }), "<b>Overview, top, dark.</b> Large title, a gear for Settings and a pull-down station menu button in the nav bar. The hero fills the first screen; the rain tile starts at the fold. Station names show exactly as the station index spells them, as the web does.")}
+    ${fig(phoneOverview({ id: "ph-mid", scroll: 330 }), "<b>Overview, scrolled to the rain tile.</b> The large title collapses to an inline title over a system material bar. <span class='q'>Release one ships the now tile, the rain tile and the temperature zoom. The mosaic comes after the first release and is not on the iPhone Overview.</span>")}
     ${fig(phoneOverview({ id: "ph-end", scroll: "end" }), "<b>Overview, scrolled to the end.</b> Sources footer once, method behind one fold, snapshot line last.")}
     ${fig(phoneOverview({ id: "ph-light", theme: "light" }), "<b>Overview, top, light.</b> Same screen, light twin of the tokens. <span class='q'>Open: follow the system appearance only, or offer a switch?</span>")}
   </div>
   <div class="row" style="margin-top:56px">
+    ${fig(phoneOverview({ id: "ph-stale", stale: { nowMs: OLD_NOW } }), `<b>Stale snapshot, online.</b> The newest reading is older than the web's 15-minute line, so the live line takes the web's stale style: hollow dot, a hatched chip, "Stale: 1 h 5 m old". The app cannot tell whether Lookout stopped publishing or the station stopped reporting, and neither can the web. The tiles keep the snapshot's values; the rain tile says "stopped at" a time, because "ago" would count from the build. <span class="sample">sample</span> The phone's clock is set 1 h 5 m after the snapshot's last reading (${stamp(S.observed_at_ms)}); the reading is real. <span class='q'>Open for Lookout: the 15-minute rule exists only in web TypeScript (STALE_AFTER_MS in format.ts), not in the snapshot. Should the snapshot carry it, with the words?</span>`)}
+    ${fig(phoneOverview({ id: "ph-offline", stale: { nowMs: OFF_NOW, offline: true } }), `<b>Offline, last saved snapshot.</b> The app draws the saved snapshot and says so under the live line; the age uses the same rule and words. Pull to refresh tries again. <span class="sample">sample</span> The phone's clock is set 41 m after the last reading. <span class='q'>Open: the web has no offline state (it shows "The dashboard could not be loaded" and Try again), so the offline line's wording is this prototype's. Under 15 minutes the line reads normally and only the offline line shows. Not drawn: a stale snapshot taken while it was raining still reads "Raining"; the age chip is the only cue.</span>`)}
+    ${fig(phoneOverview({ id: "ph-ax", ax: true }), `<b>Large Dynamic Type, accessibility 3, top.</b> The hero number grows less than the text (scaled with the large title, capped), so high and low drop under it in a row. The finding and rain line grow with body text and wrap. Chart y-labels go; the now label stays. Nav bar buttons keep their 44 pt targets. <span class='q'>Open: is the number's cap right? Native Dynamic Type sizes are the system's; the sizes here are approximations.</span>`)}
+    ${fig(phoneOverview({ id: "ph-ax-rain", ax: true, scroll: 1420 }), `<b>Large Dynamic Type, accessibility 3, rain tile.</b> The story sentence runs to several lines. The season line stacks, and each wet-hours meter becomes label, bar, value. The chart keeps its shape with larger labels.`)}
+  </div>
+  <div class="row" style="margin-top:56px">
+    ${fig(phoneSettings({ id: "ph-set-ok", state: "ok" }), `<b>Settings, server checked.</b> Reached from the gear in the nav bar; a sheet with Done. One field, "Lookout server", defaulting to ${DEFAULT_SERVER}, so a friend can point the app at his own Lookout. After the check, the server's stations are listed from its station index. <span class='q'>Open: does changing the server drop the saved snapshot and the last station choice?</span>`)}
+    ${fig(phoneSettings({ id: "ph-set-err", state: "err", server: "https://lookout.example.org" }), `<b>Settings, server could not be read.</b> The check runs when the address is committed (Return, or Done). It names the problem and the recovery, and the app keeps the previous server. <span class="sample">sample</span> The address is made up.`)}
+  </div>
+  <div class="row" style="margin-top:56px">
     ${fig(phoneZoom(), "<b>Tile zoom, a native push.</b> Temperature, inline title, back button labelled with the parent title, edge swipe back. <span class='q'>Release one: temperature is the only zoom, with its windows and the whole record.</span>")}
     ${fig(phoneOverview({ id: "ph-menu", menu: true }), "<b>Station menu open.</b> Pull-down listing the station index, current station checked. <span class='q'>Open: switching stations reloads the Overview; does the last choice persist across launches?</span>")}
-    ${fig(lockScreen(), `<b>Lock Screen, live view.</b> Inline, rectangular and circular accessory widgets for the rain_event view. Accessories draw in white only, so the orange now has no place here. <span class='q'>Open: the circular ring is the event total against a usual event (${inch(RN.event_total_in)} of ${inch(usualEvent)} in); is that comparison the snapshot's to make?</span>`)}
   </div></section>
+
+  <section class="section" style="border-top:2px solid #6b7480;padding-top:28px;margin-top:96px"><h2 style="font-size:26px">After the first release: iPad and widgets</h2>
+  <p class="lede">Not part of the first release, and not redrawn. Kept as drawn on Dec 11 so the decisions stay on the board. The first release is iPhone only.</p></section>
 
   <section class="section"><h2>iPad, 1194 x 834 pt landscape, 11 inch</h2>
   <p class="lede">The web's four-column desktop grid, translated: hero and rain tile share the first band, the mosaic fills two rows of four.</p>
@@ -533,8 +584,11 @@
     ${fig(ipadOverview(true), "<b>iPad tile zoom, shown as a form sheet over the dimmed grid</b> (not expanded in place like the web, not a push). Decided: a sheet. It keeps the grid in view, and a swipe down closes it.", 1194)}
   </div></section>
 
-  <section class="section" id="widgets"><h2>Widgets</h2>
+  <section class="section" id="widgets"><h2>Widgets and Lock Screen</h2>
   <p class="lede">Home Screen sizes at true size on a flat wallpaper: small 158 x 158, medium 338 x 158, large 338 x 354. Each shows the feature in one glance: number, short delta, mini chart, now in orange. The live view is rain_event; dry_spell and temperature_ranges are built from the snapshot's dry_spell, rain_tab and temperature_context fields. No sample values were needed.</p>
+  <div class="row" style="margin-bottom:40px">
+    ${fig(lockScreen(), `<b>Lock Screen, live view.</b> Inline, rectangular and circular accessory widgets for the rain_event view. Accessories draw in white only, so the orange now has no place here. <span class='q'>Open: the circular ring is the event total against a usual event (${inch(RN.event_total_in)} of ${inch(usualEvent)} in); is that comparison the snapshot's to make?</span>`)}
+  </div>
   <div class="row" style="flex-direction:column;gap:40px">
     ${wallpanel("rain_event (live view)", rainWidget)}<figcaption>Rain event: total so far with how long ago it stopped; the event's accumulation curve ends in the now dot. Large adds earlier events and the season line. <span class="q">Decided: while it rains, the widget shows the rate and the total. That state is not drawn yet.</span></figcaption></figure>
     ${wallpanel("dry_spell", dryWidget)}<figcaption>Dry spell: the snapshot says 0 whole dry days, so it reads "No dry spell yet" with the last rain; a square a day. <span class="q">Deferred: whether a long spell needs its own state.</span></figcaption></figure>

@@ -9,7 +9,10 @@ An HTML board of the native app, drawn at true point size, to settle the first r
 
 ## Decisions (Dec 11)
 
-- First release: the now tile (hero), the rain tile, and one zoom, temperature, with its windows and the whole record. The mosaic is drawn for later releases.
+- First release is iPhone only: Overview (the now tile, the rain tile, sources), the temperature zoom with its windows and the whole record, the station menu, and Settings. The mosaic, iPad and widgets come after it; the iPad and widget frames stay on the board under that heading, not redrawn.
+- Settings: one field, Lookout server, default https://lookout.stonecover.com, reached from a gear in the nav bar (a sheet with Done). After a check it lists the server's stations; if it cannot read a station index it says so and keeps the previous server.
+- Stale or offline snapshot: follows the web's rule and words (hollow dot, hatched chip, "Stale: 1 h 5 m old", past 15 minutes). Offline adds one line, "Offline. Showing the last saved snapshot." Ages on those frames are samples (the phone clock set after the real last reading).
+- Large Dynamic Type (accessibility 3): hero number scales less than text and the stats drop under it; the rain tile's sentence wraps and its meters stack.
 - Station names show as the station index spells them, as on the web.
 - iPad tile zoom: a sheet over the dimmed grid. iPhone: a push.
 - Rain widget while it rains: the rate and the total. Not drawn yet.
@@ -18,8 +21,10 @@ An HTML board of the native app, drawn at true point size, to settle the first r
 
 ## Raised upstream
 
+The stale rule (15 minutes, `STALE_AFTER_MS` in `web/src/format.ts`, and its words) lives only in web TypeScript; the snapshot does not carry it. To raise on Lookout.
+
 On stonematt/lookout#802: the snapshot carries no finding sentences (the board copies the web's wording), and `rain_now.last_rain_ms` and `current.last_rain_ms` disagree (the board uses `rain_now`, as the web's now tile does).
 
 ## Not drawn yet
 
-Hatched gaps, a stale or offline snapshot, large Dynamic Type, iPad portrait or Split View, tinted and StandBy widgets, long-press previews.
+Hatched gaps, iPad portrait or Split View, tinted and StandBy widgets, long-press previews.
