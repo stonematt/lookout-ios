@@ -16,7 +16,7 @@ A native iOS app for Lookout: one universal app for iPhone and iPad, with Home S
 6. **Distribution.** TestFlight while it is built. The release goal is an unlisted App Store listing, linked from Matt's consulting site as a workbench piece. So it gets full App Review, and a visitor with no station must get a complete experience from Matt's stations alone. Polish and the iPad layout matter.
 7. **Seller: the LLC.** The Apple Developer account is an organization account for Matt's LLC. Enrollment (D-U-N-S, verification) is company administration and is tracked in Lithos, not here. This repo records only what it consumes: Team ID, bundle identifier, App Group.
 8. **Two releases.**
-   - **First:** the Overview (hero, feature tile, mosaic), tile zoom, station switching, iPad layout, and widgets that refresh by fetching the snapshot on the system schedule. Needs no change to the Lookout backend.
+   - **First:** the Overview (hero and rain tile; the mosaic waits), one tile zoom (temperature, with its windows), station switching, iPad layout, and widgets that refresh by fetching the snapshot on the system schedule. Needs no change to the Lookout backend.
    - **Second:** a Live Activity for an ongoing Rain Event (rate, total, duration), and widgets that update within a minute. Needs a push sender in the Lookout repo.
 9. **Secrets stay out of the repo.** The APNs key and the App Store Connect API key live with Matt's other credentials.
 
@@ -32,7 +32,7 @@ A native iOS app for Lookout: one universal app for iPhone and iPad, with Home S
 - The app's name on the Home Screen and the bundle identifier.
 - Minimum iOS version.
 - Whether the Scriptable widget (Lookout issue 409) retires when the app's widgets ship.
-- Which tiles the first release draws, and how each maps to Swift Charts.
+- How each first-release tile maps to Swift Charts.
 - Mac and Watch: cheap later from the same code, not planned.
 
 ## Blocked on Matt
