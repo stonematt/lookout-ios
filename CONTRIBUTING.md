@@ -20,6 +20,7 @@ The app targets iOS 18 on iPhone. Its placeholder bundle id (`APP_BUNDLE_ID`) an
 - `Lookout/Views/`: views that draw decoded values. `Lookout/Display/Format.swift` formats them; `Lookout/Display/DataAge.swift` words the age of the newest reading and holds the stale limit.
 - `Lookout/Design/`: `Tokens` (from `Resources/tokens.json`) and `Lexend`.
 - `LookoutTests/Fixtures/`: the checked-in copies of Lookout's documents (below).
+- `LookoutUITests/`: Xcode's accessibility audit over the Overview, the temperature zoom and Settings, launched on the live snapshot copies. It runs with the unit tests, in CI too.
 
 ### Snapshot copies
 
@@ -161,6 +162,14 @@ Few, deep modules, in the `codebase-design` vocabulary:
 
 - Colours, type and spacing come from Lookout's design system tokens (`tokens.json` in Lookout), not from the site's CSS or from literals in a view (ADR-0003).
   - Exception: Settings (`SettingsView`) is a stock grouped list in the system's colours and type, including the system red of its error glyph, as the prototype board draws it. It is system chrome, not a Lookout surface.
+
+### Accessibility
+
+- Every number on screen reads to VoiceOver with its unit in words and its context: give its view an `accessibilityLabel` from `Lookout/Display/Spoken.swift` (`52 degrees`, `0.24 inches`, `5 minutes ago`, `missing`), never the screen's `52°`, `in`, `m` or `—`. Pin the words with a test.
+- A chart is one accessibility element with a label, a value and an audio graph (`accessibilityChartDescriptor`) of the snapshot's own values, not a stop for each mark.
+- A chart's axis text may stop growing at `accessibility1` when its numbers are also on screen in full size; nothing else caps Dynamic Type.
+- Lay out numbers that move at large text sizes with one `AnyLayout` that changes axis on `dynamicTypeSize.isAccessibilitySize`, not `ViewThatFits`: two views swap the elements, and the audit reports the numbers as not scaling.
+- Stale, offline and now carry words or a shape, never colour alone. An animation the app adds is gated on `accessibilityReduceMotion`; today it adds none.
 
 ### iOS conventions
 

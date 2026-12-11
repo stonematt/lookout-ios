@@ -1,3 +1,4 @@
+import Accessibility
 import Charts
 import SwiftUI
 
@@ -24,6 +25,8 @@ struct RainTileContent: Equatable {
   let kicker: String
   /// The current event's rain, or missing outside the now story.
   let eventTotal: String
+  /// The event total as VoiceOver says it: `0.24 inches`.
+  let spokenEventTotal: String
   /// `rain stopped` for an event in the now story that is no longer raining; `last rain` while
   /// it rains and outside the story.
   let lastRainLabel: String
@@ -44,6 +47,7 @@ struct RainTileContent: Equatable {
     self.timeZone = timeZone
     kicker = rain.raining ? "Raining" : "Rain"
     eventTotal = Format.inches(rain.eventTotalIn)
+    spokenEventTotal = Format.spokenInches(rain.eventTotalIn)
     lastRainLabel = !rain.raining && rain.eventStartMs != nil ? "rain stopped" : "last rain"
     lastRain =
       timeZone.map {
@@ -65,6 +69,43 @@ struct RainTileContent: Equatable {
 
   /// The now dot: the last slot's total, where the line ends; nil when that total is missing.
   var now: Slot? { slots?.last.flatMap { $0.totalIn == nil ? nil : $0 } }
+
+  /// The last rain as VoiceOver says it: the time, or `missing` for the screen's dash.
+  var spokenLastRain: String { lastRain == Format.missing ? Format.spokenMissing : lastRain }
+
+  /// The chart as an audio graph for VoiceOver: each slot's rain and the event total, in inches,
+  /// by station time. The marks are drawn on the board's display scales, so VoiceOver takes its
+  /// values from here, not from the marks. Nil outside the story.
+  func chartDescriptor() -> AXChartDescriptor? {
+    guard let slots, let first = slots.first, let last = slots.last, let legend,
+      legend.count == 2
+    else { return nil }
+    let values = slots.flatMap { [$0.rainIn, $0.totalIn] }.compactMap { $0 }
+    let time = AXNumericDataAxisDescriptor(
+      title: "Time",
+      range: first.start.timeIntervalSince1970...last.end.timeIntervalSince1970,
+      gridlinePositions: []
+    ) { [timeZone] seconds in
+      timeZone.map { Format.clock(Date(timeIntervalSince1970: seconds), in: $0) }
+        ?? Format.spokenMissing
+    }
+    let rain = AXNumericDataAxisDescriptor(
+      title: "Rain", range: 0...max(values.max() ?? 0, 0.01), gridlinePositions: []
+    ) { Format.spokenInches($0) }
+    let bars = AXDataSeriesDescriptor(
+      name: legend[0], isContinuous: false,
+      dataPoints: slots.compactMap { slot in
+        slot.rainIn.map { AXDataPoint(x: slot.start.timeIntervalSince1970, y: $0) }
+      })
+    let line = AXDataSeriesDescriptor(
+      name: legend[1], isContinuous: true,
+      dataPoints: slots.compactMap { slot in
+        slot.totalIn.map { AXDataPoint(x: slot.middle.timeIntervalSince1970, y: $0) }
+      })
+    return AXChartDescriptor(
+      title: chartDescription, summary: "\(spokenEventTotal) event total", xAxis: time,
+      yAxis: rain, additionalAxes: [], series: [bars, line])
+  }
 
   /// The time under the chart's axis, in station time; nil without a known time zone.
   func clock(_ date: Date) -> String? {
@@ -93,6 +134,7 @@ struct RainTile: View {
   private let content: RainTileContent
   /// The chart grows with the text so its axis labels keep their room at large sizes.
   @ScaledMetric(relativeTo: .caption) private var chartHeight: CGFloat = 110
+  @Environment(\.dynamicTypeSize) private var typeSize
 
   init(snapshot: DashboardSnapshot) {
     content = RainTileContent(snapshot: snapshot)
@@ -103,10 +145,11 @@ struct RainTile: View {
       Text(content.kicker)
         .lexend(.kicker, relativeTo: .subheadline)
         .foregroundStyle(Color.token(.ink2))
-      ViewThatFits(in: .horizontal) {
-        HStack(alignment: .top, spacing: .token(.s4)) { stats }
-        VStack(alignment: .leading, spacing: .token(.s3)) { stats }
-      }
+      // Side by side, or stacked at accessibility sizes: one layout that changes axis, so each
+      // number stays the same element as it grows.
+      (typeSize.isAccessibilitySize
+        ? AnyLayout(VStackLayout(alignment: .leading, spacing: .token(.s3)))
+        : AnyLayout(HStackLayout(alignment: .top, spacing: .token(.s4)))) { stats }
       if let slots = content.slots, let first = slots.first, let last = slots.last {
         VStack(alignment: .leading, spacing: .token(.s1)) {
           chart(from: first.start, to: last.end)
@@ -124,12 +167,12 @@ struct RainTile: View {
   /// The event total and last rain, side by side or stacked.
   @ViewBuilder
   private var stats: some View {
-    stat(content.eventTotal, label: "event total")
-    stat(content.lastRain, label: content.lastRainLabel)
+    stat(content.eventTotal, spoken: content.spokenEventTotal, label: "event total")
+    stat(content.lastRain, spoken: content.spokenLastRain, label: content.lastRainLabel)
   }
 
   /// One number with its label under it.
-  private func stat(_ value: String, label: String) -> some View {
+  private func stat(_ value: String, spoken: String, label: String) -> some View {
     VStack(alignment: .leading, spacing: 0) {
       Text(value)
         .lexend(.statPhone)
@@ -138,7 +181,8 @@ struct RainTile: View {
         .lexend(.label, relativeTo: .caption)
         .foregroundStyle(Color.token(.ink3))
     }
-    .accessibilityElement(children: .combine)
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel("\(label), \(spoken)")
   }
 
   // The board's display scaling (`storyChart` on the prototype board), placement only and no
@@ -191,9 +235,11 @@ struct RainTile: View {
     .frame(height: min(chartHeight, Self.chartMaxHeight))
     // Past this size the axis labels collide; the stats above carry the same values in full size.
     .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+    // One element for the whole chart, with an audio graph of its values (`chartDescriptor`).
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(content.chartDescription ?? "")
-    .accessibilityValue("\(content.eventTotal) event total")
+    .accessibilityValue("\(content.spokenEventTotal) event total")
+    .accessibilityChartDescriptor(RainChartDescriptor(content: content))
   }
 
   /// Rain each 5 minutes: a bar for each slot that rained, none for a slot with no reading.
@@ -291,5 +337,19 @@ struct RainTile: View {
         .lexend(.label, relativeTo: .caption)
         .foregroundStyle(Color.token(.ink3))
     }
+  }
+}
+
+/// Hands the rain tile's audio graph to SwiftUI.
+private struct RainChartDescriptor: AXChartDescriptorRepresentable {
+  let content: RainTileContent
+
+  func makeChartDescriptor() -> AXChartDescriptor {
+    content.chartDescriptor()
+      ?? AXChartDescriptor(
+        title: nil, summary: nil,
+        xAxis: AXNumericDataAxisDescriptor(
+          title: "Time", range: 0...1, gridlinePositions: [], valueDescriptionProvider: { _ in "" }),
+        yAxis: nil, additionalAxes: [], series: [])
   }
 }

@@ -61,12 +61,27 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID).tests
         TEST_HOST: $(BUILT_PRODUCTS_DIR)/Lookout.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Lookout
         BUNDLE_LOADER: $(TEST_HOST)
+  # Xcode's accessibility audit over each screen (#11), run with the unit tests.
+  LookoutUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: LookoutUITests
+    dependencies:
+      - target: Lookout
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID).uitests
+        TEST_TARGET_NAME: Lookout
 schemes:
   Lookout:
     build:
       targets:
         Lookout: all
         LookoutTests: [test]
+        LookoutUITests: [test]
     test:
       targets:
         - LookoutTests
+        - LookoutUITests

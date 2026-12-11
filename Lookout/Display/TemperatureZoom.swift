@@ -43,6 +43,14 @@ struct TemperatureZoom: Equatable {
     /// The window's values are prorated, shown with ≈.
     let prorated: Bool
     var id: String { name }
+
+    /// The row as VoiceOver says it: `90 days, about 30 degrees to 83 degrees`. The screen's `≈`
+    /// reads as "almost equal to", so a prorated window says "about".
+    var spokenRange: String {
+      guard low != nil || high != nil else { return "\(name), \(Format.spokenMissing)" }
+      let range = "\(Format.spokenDegrees(low)) to \(Format.spokenDegrees(high))"
+      return "\(name), \(prorated ? "about " : "")\(range)"
+    }
   }
 
   /// The current temperature, the windows' now rule.
