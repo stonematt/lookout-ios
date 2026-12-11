@@ -20,6 +20,7 @@ struct OverviewView: View {
               timeZone: TimeZone(identifier: snapshot.station.tz),
               isOffline: model.isOffline)
             NowTile(snapshot: snapshot)
+            RainTile(snapshot: snapshot)
           }
         }
         .padding(.horizontal, .token(.gutter))

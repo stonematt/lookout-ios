@@ -35,6 +35,12 @@ xcrun simctl launch <UDID> com.stonecover.lookout -LookoutFixtures "$PWD/Lookout
 
 The directory needs a `stations.json` station index and a dashboard document for its first station. In Xcode, add the same argument under Product > Scheme > Edit Scheme > Run > Arguments, and do not commit the scheme.
 
+`-LookoutTemperatureZoom YES` (DEBUG) pushes the temperature zoom as soon as the now tile draws, so the simulator reaches it without a tap. Add it after the fixtures argument:
+
+```bash
+xcrun simctl launch <UDID> com.stonecover.lookout -LookoutFixtures "$PWD/LookoutTests/Fixtures/live" -LookoutTemperatureZoom YES
+```
+
 ### See the stale and offline states (DEBUG)
 
 The app saves the last snapshot it read for each station on each server, in its Caches directory, and shows it at once on the next launch.
