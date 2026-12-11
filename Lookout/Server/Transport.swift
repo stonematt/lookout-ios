@@ -42,4 +42,10 @@ struct URLSessionTransport: Transport {
   struct UnreachableTransport: Transport {
     func get(_ url: URL) async throws -> Data { throw TransportError.unreachable }
   }
+
+  /// A server that answers every read with a 500. Tests use it, and so does the DEBUG launch
+  /// argument `-LookoutServerError` (CONTRIBUTING, "Setup").
+  struct ServerErrorTransport: Transport {
+    func get(_ url: URL) async throws -> Data { throw TransportError.status(500) }
+  }
 #endif

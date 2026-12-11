@@ -26,7 +26,7 @@ struct OverviewView: View {
             DataAgeNote(
               observedAtMs: snapshot.observedAtMs,
               timeZone: TimeZone.station(snapshot.station.tz),
-              isOffline: model.isOffline)
+              refreshFailure: model.refreshFailure)
             NowTile(snapshot: snapshot)
             RainTile(snapshot: snapshot)
           }

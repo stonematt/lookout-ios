@@ -29,11 +29,16 @@ struct LookoutApp: App {
 
   /// How the app reads a server: the network, or in a DEBUG build, the snapshot copies named by
   /// the launch argument `-LookoutFixtures <directory>` (served for every server address), or with
-  /// `-LookoutOffline` a server that never answers, to show the offline state.
+  /// `-LookoutOffline` a server that never answers, to show the offline state, or with
+  /// `-LookoutServerError` a server that answers every read with a 500, to show "Could not
+  /// refresh".
   private static func transport() -> any Transport {
     #if DEBUG
       if CommandLine.arguments.contains("-LookoutOffline") {
         return UnreachableTransport()
+      }
+      if CommandLine.arguments.contains("-LookoutServerError") {
+        return ServerErrorTransport()
       }
       if let path = UserDefaults.standard.string(forKey: "LookoutFixtures") {
         do {
