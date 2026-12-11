@@ -91,6 +91,11 @@ enum ColorToken: String, CaseIterable, Sendable {
   case ink
   case ink2 = "ink-2"
   case ink3 = "ink-3"
+  case tempBand = "temp-band"
+  case tempBandEdge = "temp-band-edge"
+  case tempIqr = "temp-iqr"
+  case median
+  case ruleStrong = "rule-strong"
   case inkOnNow = "ink-on-now"
   case now
   case rainLine = "rain-line"
@@ -103,6 +108,7 @@ enum TypeToken: String, CaseIterable, Sendable {
   case findingPhone = "finding-phone"
   case statPhone = "stat-phone"
   case label
+  case annotation
   case kicker
   case body
 }

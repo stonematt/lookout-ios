@@ -35,6 +35,12 @@ xcrun simctl launch <UDID> com.stonecover.lookout -LookoutFixtures "$PWD/Lookout
 
 The directory needs a `stations.json` station index and a dashboard document for its first station. In Xcode, add the same argument under Product > Scheme > Edit Scheme > Run > Arguments, and do not commit the scheme.
 
+`-LookoutTemperatureZoom YES` (DEBUG) pushes the temperature zoom as soon as the now tile draws, so the simulator reaches it without a tap. Add it after the fixtures argument:
+
+```bash
+xcrun simctl launch <UDID> com.stonecover.lookout -LookoutFixtures "$PWD/LookoutTests/Fixtures/live" -LookoutTemperatureZoom YES
+```
+
 ### Run on your iPhone with a personal team
 
 A free personal Apple team can install a local build on your own phone. It expires after 7 days; reinstall to renew. Nothing here is committed: the team ID stays in your local project.

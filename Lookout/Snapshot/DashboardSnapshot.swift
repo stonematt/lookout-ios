@@ -15,6 +15,8 @@ struct DashboardSnapshot: Decodable, Sendable, Equatable {
   let rainNow: RainNow
   /// The Rain Events tab; the app reads only the open event's curve.
   let rainEvents: RainEvents
+  /// The last 48 hours in slots; null without readings. The temperature zoom draws today from it.
+  let conditionRibbon: ConditionRibbon?
 }
 
 /// The station a snapshot is for.
@@ -39,6 +41,15 @@ struct TemperatureContext: Decodable, Sendable, Equatable {
   let periods: [TemperaturePeriod]
   /// Always sent by Lookout today; optional because the web reader treats it so for older snapshots.
   let usualBand: UsualBand?
+  /// The current temperature, the windows' now rule; null without a reading.
+  let now: Double?
+  /// When `now` was observed.
+  let nowMs: Int64?
+  /// The last ten station-local days, oldest first, ending today.
+  let tenDays: [TemperatureDay]
+  /// The Full history window, from the archive's first day; null for an empty archive. Optional
+  /// because the web reader treats it so for older snapshots.
+  let fullHistory: TemperaturePeriod?
 
   /// The period Lookout keys `today`.
   var today: TemperaturePeriod? { periods.first { $0.status.key == "today" } }
@@ -49,15 +60,35 @@ struct TemperaturePeriod: Decodable, Sendable, Equatable {
   let status: GapStatus
   let low: Double?
   let high: Double?
+  /// The middle half's low edge, the 25th percentile.
+  let q1: Double?
+  /// The middle half's high edge, the 75th percentile.
+  let q3: Double?
+  /// Where now sits against the middle half: "above", "below" or "inside"; null when unknown.
+  let position: String?
 }
 
 /// Lookout's gap status for a window.
 struct GapStatus: Decodable, Sendable, Equatable {
   let key: String
+  /// Its first station-local day, "YYYY-MM-DD".
+  let firstDay: String
+  /// "valid", "prorated" (shown with ≈) or "invalid" (no value).
+  let status: String
+  /// Whether the record is deep enough to show it; a window that is not shown is hidden.
+  let shown: Bool
 }
 
 /// The usual band for the time of day, from earlier years.
 struct UsualBand: Decodable, Sendable, Equatable {
+  /// Which days the band is over: "earlier_years", "recent_days" or "median_only".
+  let basis: String
+  /// The earlier years used, newest first; empty unless the basis is "earlier_years".
+  let years: [Int]
+  /// How many counted days the band is over.
+  let days: Int
+  /// The 24 station-local hours, 0 to 23 in order.
+  let hours: [UsualHour]
   /// How far now sits from the usual median for this hour; null when Lookout could not say.
   let nowDelta: UsualNow?
 }
