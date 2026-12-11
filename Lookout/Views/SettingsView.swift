@@ -159,8 +159,8 @@ struct SettingsView: View {
         ("This server is already in your list.", "Tap it above to switch to it.")
       case .unreachable:
         (
-          "Could not reach this address.",
-          "Check the spelling and the connection, then try again."
+          "Could not read a station index from this address.",
+          "It did not answer. Check the spelling and the connection, then try again."
         )
       case .notAStationIndex:
         (
