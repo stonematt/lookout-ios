@@ -26,9 +26,6 @@ struct StationMenu: View {
     .disabled(stations.isEmpty)
   }
 
-  /// The names the menu lists, in the station index's order.
-  var names: [String] { stations.map(Self.name(of:)) }
-
   /// A station's name as the station index spells it. A station the index leaves unnamed is told
   /// apart by the end of its MAC, in the web's words (`web/src/header.ts`).
   static func name(of station: Station) -> String {

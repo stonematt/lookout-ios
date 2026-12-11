@@ -41,13 +41,16 @@ final class AppModel {
     guard !isLoading else { return }
     isLoading = true
     defer { isLoading = false }
-    request += 1
-    let thisRequest = request
+    // The index read takes no turn of its own: a station chosen while it runs keeps the screen,
+    // and this load then reads the chosen station.
+    var thisRequest = request
     if snapshot == nil { phase = .loading }
     do {
       let index = try await server.stationIndex()
       stationIndex = index
       guard thisRequest == request else { return }
+      request += 1
+      thisRequest = request
       let wanted = station?.mac ?? choices.lastStation(on: server.baseURL)
       let chosen = index.stations.first { $0.mac == wanted } ?? index.defaultStation
       guard let chosen else { throw SnapshotError.unreadable("station index is empty") }

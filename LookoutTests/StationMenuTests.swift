@@ -5,11 +5,10 @@ import Testing
 
 @MainActor
 struct StationMenuTests {
-  @Test func listsEveryStationInIndexOrderWithNamesUnchanged() throws {
+  @Test func showsEachStationNameAsTheIndexSpellsIt() throws {
     let index = try SnapshotDecoder.stationIndex(from: Fixtures.data("live/stations.json"))
-    let menu = StationMenu(stations: index.stations, current: index.defaultStation) { _ in }
 
-    #expect(menu.names == index.stations.map(\.name))
+    #expect(index.stations.map(StationMenu.name(of:)) == index.stations.map(\.name))
   }
 
   @Test func namesAnUnnamedStationByTheEndOfItsMACAsTheWebDoes() throws {
