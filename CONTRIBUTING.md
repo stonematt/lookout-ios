@@ -2,23 +2,69 @@
 
 ## Setup
 
-The Xcode project, its XcodeGen spec and the setup steps arrive with the skeleton (#5). The project is generated from `project.yml`, so a setting that lives only in the `.xcodeproj` is lost on the next generate.
+You need Xcode (16 or later; CI pins the newest Xcode on its runner) and XcodeGen (`brew install xcodegen`). The project is generated from `project.yml`; `Lookout.xcodeproj` is not committed, so a setting that lives only in the `.xcodeproj` is lost on the next generate.
+
+```bash
+git config core.hooksPath .githooks   # once per clone: the pre-commit format check
+xcodegen generate                     # after a pull, and after any change to project.yml
+open Lookout.xcodeproj
+```
+
+The app targets iOS 18 on iPhone. Its placeholder bundle id (`APP_BUNDLE_ID`) and Home Screen name (`INFOPLIST_KEY_CFBundleDisplayName`) are each set once, in `project.yml`.
+
+### Layout
+
+- `Lookout/Server/`: the only network code. `Transport` is the seam; `LookoutServer` builds the paths.
+- `Lookout/Snapshot/`: `SnapshotDecoder` and the decoded types. The only code that reads raw JSON.
+- `Lookout/App/`: the app entry and `AppModel`, the app's state.
+- `Lookout/Views/`: views that draw decoded values. `Lookout/Display/Format.swift` formats them.
+- `Lookout/Design/`: `Tokens` (from `Resources/tokens.json`) and `Lexend`.
+- `LookoutTests/Fixtures/`: the checked-in copies of Lookout's documents (below).
+
+### Snapshot copies
+
+`scripts/refresh-snapshot-copies.sh [path-to-lookout]` copies Lookout's goldens (`tests/golden/snapshots`, `stations`, `status`) and `design-system/tokens.json` from a Lookout checkout (default `../lookout`), and the live copies from `origin/prototype/first-release:prototype/first-release/data/`. It prints the two commits it copied from. Commit the result on its own, naming both commits.
+
+### Run against snapshot copies (DEBUG)
+
+A DEBUG build takes a launch argument that reads snapshot copies from a directory on the Mac instead of the network. The simulator can read the Mac's files, so no copy goes into the app:
+
+```bash
+xcrun simctl launch <UDID> com.stonecover.lookout -LookoutFixtures "$PWD/LookoutTests/Fixtures/live"
+```
+
+The directory needs a `stations.json` station index and a dashboard document for its first station. In Xcode, add the same argument under Product > Scheme > Edit Scheme > Run > Arguments, and do not commit the scheme.
+
+### Run on your iPhone with a personal team
+
+A free personal Apple team can install a local build on your own phone. It expires after 7 days; reinstall to renew. Nothing here is committed: the team ID stays in your local project.
+
+1. Xcode > Settings > Accounts: sign in with your Apple Account. It adds a "Personal Team".
+2. `xcodegen generate`, open `Lookout.xcodeproj`, select the Lookout target > Signing & Capabilities, and pick your Personal Team. If Xcode says the bundle id is taken, change `APP_BUNDLE_ID` in `project.yml` locally (for example add your initials) and do not commit it.
+3. Connect the iPhone by cable, unlock it, and tap Trust. Turn on Developer Mode (Settings > Privacy & Security > Developer Mode; the phone restarts). The phone appears in Xcode's run destination menu.
+4. Choose the phone as the destination and Run (Cmd-R).
+5. On first launch the phone refuses an untrusted developer: Settings > General > VPN & Device Management, choose your Apple Account, and trust it. Run again.
+
+Each `xcodegen generate` resets the team to empty, so pick it again after one.
 
 ## Checks
 
-The format check is Apple's swift-format, which ships inside Xcode 16 and later, so it needs no install. Its configuration is `.swift-format` at the root.
+Three gates, in this order, all green before a PR. CI runs the same three on every PR into `dev`.
 
 ```bash
-swift format --in-place --recursive .   # fix formatting
-swift format lint --strict --recursive . # the check: fails on any unformatted file
+xcodegen generate                         # 1. generate
+swift format lint --strict --recursive .  # 2. format: fails on any unformatted file
+xcodebuild test -project Lookout.xcodeproj -scheme Lookout \
+  -destination id=<UDID> -derivedDataPath .build/DerivedData \
+  CODE_SIGNING_ALLOWED=NO                 # 3. build and test
 ```
 
-The check runs in two places, and neither is an Xcode build phase:
+`<UDID>` is an iPhone simulator's id (`xcrun simctl list devices available`); `-destination 'platform=iOS Simulator,name=<device>'` works too. `CODE_SIGNING_ALLOWED=NO` builds for the simulator without a team. Fix formatting with `swift format --in-place --recursive .`.
 
-- **Pre-commit hook**: `.githooks/pre-commit` lints the staged Swift files. The repo sets `git config core.hooksPath .githooks`.
-- **CI**: on every PR into `dev`, GitHub Actions runs the format check, the build and the tests on a macOS runner. A PR merges on green.
+The format check is Apple's swift-format, which ships inside Xcode 16 and later, so it needs no install. Its configuration is `.swift-format` at the root. It runs in two places, and neither is an Xcode build phase:
 
-The hook, the config and the CI workflow land with #5. Until then this section describes the target.
+- **Pre-commit hook**: `.githooks/pre-commit` lints the staged Swift files (after `git config core.hooksPath .githooks`).
+- **CI**: `.github/workflows/ci.yml`, on every PR into `dev` and every push to `dev`. It selects the newest Xcode on the `macos-latest` runner and the newest iPhone simulator it has. A PR merges on green.
 
 ## Tests
 

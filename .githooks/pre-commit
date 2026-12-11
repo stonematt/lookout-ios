@@ -1,0 +1,8 @@
+#!/bin/sh
+# Lints the staged Swift files with Apple's swift-format (ships with Xcode), using .swift-format.
+# The repo points git here with: git config core.hooksPath .githooks
+# Fix a failure with: swift format --in-place <file>
+files=$(git diff --cached --name-only --diff-filter=ACMR -- '*.swift')
+[ -z "$files" ] && exit 0
+# shellcheck disable=SC2086 # one argument per file; repo paths hold no spaces
+exec xcrun swift format lint --strict $files
