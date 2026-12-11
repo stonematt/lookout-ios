@@ -99,7 +99,8 @@ private struct StaleChip: View {
       HatchSwatch()
         .frame(width: swatch, height: swatch)
         .accessibilityHidden(true)
-      Text(text).fontWeight(.semibold).fixedSize()
+      // The words wrap at the largest text sizes rather than widen the page.
+      Text(text).fontWeight(.semibold)
     }
     .padding(.horizontal, .token(.s2))
     .overlay(Capsule().strokeBorder(Color.token(.ruleStrong), lineWidth: 1))

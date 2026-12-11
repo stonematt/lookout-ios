@@ -35,6 +35,20 @@ xcrun simctl launch <UDID> com.stonecover.lookout -LookoutFixtures "$PWD/Lookout
 
 The directory needs a `stations.json` station index and a dashboard document for its first station. In Xcode, add the same argument under Product > Scheme > Edit Scheme > Run > Arguments, and do not commit the scheme.
 
+### See the stale and offline states (DEBUG)
+
+The app saves the last snapshot it read for each station on each server, in its Caches directory, and shows it at once on the next launch.
+
+- **Stale**: the snapshot copies are days old, so `-LookoutFixtures` (above) already shows the stale live line ("Stale: 1 d 12 h old"). The stale limit is the web's 15 minutes, kept in one place, `DataAge.staleAfterMs` in `Lookout/Display/DataAge.swift`, until stonematt/lookout#802 publishes it.
+- **Offline**: `-LookoutOffline` makes every server read fail as unreachable. Launch once without it (live or with `-LookoutFixtures`) so a snapshot is saved, then relaunch with it:
+
+```bash
+xcrun simctl terminate <UDID> com.stonecover.lookout
+xcrun simctl launch <UDID> com.stonecover.lookout -LookoutOffline
+```
+
+The Overview shows the saved snapshot and "Offline. Showing the last saved snapshot." With nothing saved (a fresh install), it shows "Could not reach the server".
+
 ### Run on your iPhone with a personal team
 
 A free personal Apple team can install a local build on your own phone. It expires after 7 days; reinstall to renew. Nothing here is committed: the team ID stays in your local project.
