@@ -74,6 +74,19 @@ final class AccessibilityAuditTests: XCTestCase {
     }
   }
 
+  /// The Overview when a refresh fails with a server error, on the snapshot the fixtures launch
+  /// saved.
+  func testCouldNotRefresh() throws {
+    for size in Self.textSizes {
+      launch(size: size).terminate()
+      let app = launch(["-LookoutServerError"], size: size, fixtures: false)
+      XCTAssertTrue(
+        app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Could not refresh'"))
+          .firstMatch.waitForExistence(timeout: 10))
+      try audit(app)
+    }
+  }
+
   func testTemperatureZoom() throws {
     for size in Self.textSizes {
       let app = launch(["-LookoutTemperatureZoom", "YES"], size: size)

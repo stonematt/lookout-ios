@@ -4,7 +4,7 @@ import Observation
 /// The app's state: which server it reads, which station it shows, and the snapshot it loaded.
 /// Views read it; only its methods change it. The station menu (#7) changes the station through
 /// `choose(_:)`. Each read is saved (#9), so a launch or a station choice shows the saved snapshot
-/// at once, and an offline phone keeps showing it. Settings and the Server submenu (#10) add,
+/// at once, and a refresh that fails keeps showing it (#23). Settings and the Server submenu (#10) add,
 /// remove and switch servers through `add(_:)`, `remove(_:)` and `switch(to:)`; each server keeps
 /// its own last station and saved snapshots.
 @MainActor
@@ -23,8 +23,9 @@ final class AppModel {
   private(set) var stationIndex: StationIndex?
   private(set) var station: Station?
   private(set) var phase: Phase = .loading
-  /// True while the snapshot on screen is the saved one because the server could not be reached.
-  private(set) var isOffline = false
+  /// Why the snapshot on screen is the saved one: the last read of it failed. Nil while it is the
+  /// newest read, or while nothing is on screen. The data-age note words each failure.
+  private(set) var refreshFailure: LoadFailure?
   private let choices: StationChoiceStore
   private let saved: SnapshotStore
   private let serverList: ServerListStore
@@ -126,7 +127,7 @@ final class AppModel {
     stationIndex = nil
     station = nil
     phase = .loading
-    isOffline = false
+    refreshFailure = nil
     request += 1
     loadingServer = nil
     await load()
@@ -169,13 +170,13 @@ final class AppModel {
     return index.stations.first { $0.mac == wanted } ?? index.defaultStation
   }
 
-  /// Puts the saved snapshot of the station `mac` on screen, or loading when none is saved. An
-  /// offline note stays up over a saved snapshot until a read reaches the server.
+  /// Puts the saved snapshot of the station `mac` on screen, or loading when none is saved. A
+  /// refresh failure's note stays up over a saved snapshot until a read succeeds.
   private func showSaved(_ mac: String?) {
     if let mac, let snapshot = saved.snapshot(for: mac, on: server.baseURL) {
       phase = .loaded(snapshot)
     } else {
-      isOffline = false
+      refreshFailure = nil
       phase = .loading
     }
   }
@@ -186,7 +187,7 @@ final class AppModel {
     let read = try await server.dashboard(for: station)
     saved.saveSnapshot(read.document, for: station.mac, on: server.baseURL)
     guard thisRequest == request else { return }
-    isOffline = false
+    refreshFailure = nil
     phase = .loaded(read.value)
   }
 
@@ -195,17 +196,18 @@ final class AppModel {
     // newer one replaced.
     guard thisRequest == request, !(error is CancellationError) else { return }
     let failure = LoadFailure(error)
-    // Offline with a saved snapshot on screen: keep it, and say so.
-    if failure == .unreachable, snapshot != nil {
-      isOffline = true
+    // A saved snapshot on screen stays there, whatever the failure, and the note says why (#23).
+    if snapshot != nil {
+      refreshFailure = failure
       return
     }
-    isOffline = false
+    refreshFailure = nil
     phase = .failed(failure)
   }
 }
 
-/// Why the Overview has no snapshot to draw. Each case has its own words on screen.
+/// Why a read failed. With no snapshot on screen, the failure view words it; over a saved
+/// snapshot, the data-age note does.
 enum LoadFailure: Equatable, Sendable {
   /// The snapshot's `schema_version` is one this build cannot read: the app needs an update.
   case unsupportedSchemaVersion(Int)

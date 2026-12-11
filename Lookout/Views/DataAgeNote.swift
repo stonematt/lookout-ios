@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The live line above the tiles: when the newest reading was taken and how old it is, and under
-/// it, when the phone is offline, that the snapshot on screen is the saved one.
+/// it, when the last read failed, why the snapshot on screen is the saved one.
 ///
 /// The age counts on the phone's clock while the app is open, with no network read. Past the stale
 /// limit the line takes the web's stale style (a hollow dot and a hatched chip), and the chip's
@@ -12,11 +12,19 @@ struct DataAgeNote: View {
   /// The station's time zone, for the time of the reading. Nil when the snapshot's zone is not one
   /// the phone knows: the time then shows as missing rather than in a guessed zone.
   let timeZone: TimeZone?
-  /// True when the server could not be reached and the snapshot is the saved one.
-  let isOffline: Bool
+  /// Why the snapshot on screen is the saved one, or nil when it is the newest read.
+  let refreshFailure: LoadFailure?
 
-  /// The words of the offline note, from the prototype board.
-  static let offlineText = "Offline. Showing the last saved snapshot."
+  /// The words under the live line for each failed read. The offline words are the prototype
+  /// board's; the others are the product lead's (#23).
+  static func note(for failure: LoadFailure) -> String {
+    switch failure {
+    case .unreachable: "Offline. Showing the last saved snapshot."
+    case .unreadable: "Could not refresh"
+    case .unsupportedSchemaVersion(let version):
+      "The server sends snapshot version \(version), which this app cannot read."
+    }
+  }
 
   @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -28,8 +36,8 @@ struct DataAgeNote: View {
         context in
         line(DataAge(observedAtMs: observedAtMs, now: context.date))
       }
-      if isOffline {
-        Text(Self.offlineText)
+      if let refreshFailure {
+        Text(Self.note(for: refreshFailure))
           .lexend(.body, relativeTo: .subheadline)
           .foregroundStyle(Color.token(.ink2))
       }

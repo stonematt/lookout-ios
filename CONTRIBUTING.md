@@ -20,7 +20,7 @@ The app targets iOS 18 on iPhone. Its placeholder bundle id (`APP_BUNDLE_ID`) an
 - `Lookout/Views/`: views that draw decoded values. `Lookout/Display/Format.swift` formats them; `Lookout/Display/StationTime.swift` turns snapshot timestamps into dates and station-local times, and holds the one rule for a time zone the device does not know (the time shows as missing); `Lookout/Display/DataAge.swift` words the age of the newest reading and holds the stale limit. `Lookout/Display/Spoken.swift` words the same values for VoiceOver.
 - `Lookout/Design/`: `Tokens` (from `Resources/tokens.json`) and `Lexend`.
 - `LookoutTests/Fixtures/`: the checked-in copies of Lookout's documents (below).
-- `LookoutUITests/`: Xcode's accessibility audit over the Overview, the temperature zoom and Settings, launched on the live snapshot copies. It runs with the unit tests, in CI too.
+- `LookoutUITests/`: Xcode's accessibility audit over the Overview (stale, offline and could not refresh), the temperature zoom and Settings, launched on the live snapshot copies. It runs with the unit tests, in CI too.
 
 ### Snapshot copies
 
@@ -52,9 +52,9 @@ xcrun simctl launch <UDID> com.stonecover.lookout -LookoutFixtures "$PWD/Lookout
 xcrun simctl launch <UDID> com.stonecover.lookout -LookoutFixtures "$PWD/LookoutTests/Fixtures/live" -LookoutStationMenu YES
 ```
 
-With `-LookoutFixtures`, every server address answers with the same snapshot copies, so adding any `https://` address in Settings adds it; with `-LookoutOffline`, every address is unreachable.
+With `-LookoutFixtures`, every server address answers with the same snapshot copies, so adding any `https://` address in Settings adds it; with `-LookoutOffline`, every address is unreachable; with `-LookoutServerError`, every address answers with a 500.
 
-### See the stale and offline states (DEBUG)
+### See the stale, offline and could-not-refresh states (DEBUG)
 
 The app saves the last snapshot it read for each station on each server, in its Caches directory, and shows it at once on the next launch.
 
@@ -67,6 +67,15 @@ xcrun simctl launch <UDID> com.stonecover.lookout -LookoutOffline
 ```
 
 The Overview shows the saved snapshot and "Offline. Showing the last saved snapshot." With nothing saved (a fresh install), it shows "Could not reach the server".
+
+- **Could not refresh**: `-LookoutServerError` makes every server read answer with a 500. As for offline, launch once without it so a snapshot is saved, then relaunch with it:
+
+```bash
+xcrun simctl terminate <UDID> com.stonecover.lookout
+xcrun simctl launch <UDID> com.stonecover.lookout -LookoutServerError
+```
+
+The Overview keeps the saved snapshot, with its age on the live line, and shows "Could not refresh" under it. With nothing saved, it shows "Could not read the snapshot". An unreadable body does the same; an unsupported `schema_version` over a saved snapshot shows "The server sends snapshot version N, which this app cannot read." (`AppModelTests` covers it; no launch argument reaches it).
 
 ### The server list and the App Group (second release)
 

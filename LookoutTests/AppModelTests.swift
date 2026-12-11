@@ -183,7 +183,7 @@ struct AppModelTests {
 
     #expect(relaunched.phase == .loaded(lastRead))
     #expect(relaunched.station?.mac == lastRead.station.mac)
-    #expect(!relaunched.isOffline)
+    #expect(relaunched.refreshFailure == nil)
 
     await gate.release()
     await loading.value
@@ -223,7 +223,7 @@ struct AppModelTests {
     #expect(offline.phase == .loaded(lastRead))
     #expect(offline.station == station)
     #expect(offline.stationIndex == first.stationIndex)
-    #expect(offline.isOffline)
+    #expect(offline.refreshFailure == .unreachable)
   }
 
   @Test func offlineWithNothingSavedShowsTheFailure() async throws {
@@ -239,7 +239,7 @@ struct AppModelTests {
     await otherServer.load()
 
     #expect(otherServer.phase == .failed(.unreachable))
-    #expect(!otherServer.isOffline)
+    #expect(otherServer.refreshFailure == nil)
   }
 
   @Test func offlineChoosingAStationShowsItsSavedSnapshot() async throws {
@@ -259,23 +259,114 @@ struct AppModelTests {
     await offline.choose(station)
 
     #expect(offline.snapshot?.station.mac == station.mac)
-    #expect(offline.isOffline)
+    #expect(offline.refreshFailure == .unreachable)
   }
 
-  @Test func aServerErrorIsNotOffline() async throws {
+  // MARK: A refresh that fails over a saved snapshot (#23)
+
+  @Test func aServerErrorKeepsTheSavedSnapshotAndSaysItCouldNotRefresh() async throws {
     let choices = StationChoiceStore.fresh()
     let saved = SnapshotStore.fresh()
     let first = try liveModel(choices: choices, saved: saved)
     await first.load()
+    let lastRead = try #require(first.snapshot)
 
     let failing = AppModel(
-      server: LookoutServer(transport: FixtureTransport(responses: [:])), choices: choices,
-      saved: saved)
+      server: LookoutServer(transport: ServerErrorTransport()), choices: choices, saved: saved)
+    await failing.load()
+
+    #expect(failing.phase == .loaded(lastRead))
+    #expect(failing.refreshFailure == .unreadable)
+  }
+
+  @Test func aServerErrorWithNothingSavedShowsTheFailure() async throws {
+    let failing = AppModel(
+      server: LookoutServer(transport: ServerErrorTransport()), choices: .fresh(),
+      saved: .fresh())
+
     await failing.load()
 
     #expect(failing.phase == .failed(.unreadable))
-    #expect(!failing.isOffline)
+    #expect(failing.refreshFailure == nil)
   }
+
+  @Test func anUnreadableSnapshotKeepsTheSavedOne() async throws {
+    let choices = StationChoiceStore.fresh()
+    let saved = SnapshotStore.fresh()
+    let first = try liveModel(choices: choices, saved: saved)
+    await first.load()
+    let lastRead = try #require(first.snapshot)
+
+    let failing = AppModel(
+      server: LookoutServer(
+        transport: try liveTransport { $0.removeValue(forKey: "station") }),
+      choices: choices, saved: saved)
+    await failing.load()
+
+    #expect(failing.phase == .loaded(lastRead))
+    #expect(failing.refreshFailure == .unreadable)
+  }
+
+  @Test func anUnsupportedSchemaVersionKeepsTheSavedSnapshotAndSaysSo() async throws {
+    let choices = StationChoiceStore.fresh()
+    let saved = SnapshotStore.fresh()
+    let first = try liveModel(choices: choices, saved: saved)
+    await first.load()
+    let lastRead = try #require(first.snapshot)
+
+    let failing = AppModel(
+      server: LookoutServer(
+        transport: try liveTransport { $0["schema_version"] = 6 }),
+      choices: choices, saved: saved)
+    await failing.load()
+
+    #expect(failing.phase == .loaded(lastRead))
+    #expect(failing.refreshFailure == .unsupportedSchemaVersion(6))
+  }
+
+  @Test func aReadThatSucceedsClearsTheNote() async throws {
+    let choices = StationChoiceStore.fresh()
+    let saved = SnapshotStore.fresh()
+    let first = try liveModel(choices: choices, saved: saved)
+    await first.load()
+    let station = try #require(first.stationIndex?.stations.dropFirst().first)
+    await first.choose(station)
+    await first.choose(try #require(first.stationIndex?.defaultStation))
+
+    // The default station's dashboard fails to refresh; the other station's reads.
+    let model = AppModel(
+      server: LookoutServer(
+        transport: try liveTransport { $0["schema_version"] = 6 }),
+      choices: choices, saved: saved)
+    await model.load()
+    #expect(model.refreshFailure == .unsupportedSchemaVersion(6))
+    await model.choose(station)
+
+    #expect(model.snapshot?.station.mac == station.mac)
+    #expect(model.refreshFailure == nil)
+  }
+
+  @Test func eachRefreshFailureHasItsOwnNote() {
+    #expect(DataAgeNote.note(for: .unreachable) == "Offline. Showing the last saved snapshot.")
+    #expect(DataAgeNote.note(for: .unreadable) == "Could not refresh")
+    #expect(
+      DataAgeNote.note(for: .unsupportedSchemaVersion(6))
+        == "The server sends snapshot version 6, which this app cannot read.")
+  }
+}
+
+/// The live snapshot copies served as one server, with the default station's dashboard
+/// (`live/dashboard.json`) changed by `change`.
+private func liveTransport(changingDashboard change: (inout [String: Any]) -> Void) throws
+  -> FixtureTransport
+{
+  let dashboard = try Fixtures.data("live/dashboard.json", changing: change)
+  let mac = try #require(
+    SnapshotDecoder.stationIndex(from: Fixtures.data("live/stations.json")).defaultStation?.mac)
+  return FixtureTransport(
+    responses: try FixtureTransport(directory: Fixtures.liveDirectory).responses.merging([
+      FixtureTransport.dashboardKey(mac: mac): dashboard
+    ]) { $1 })
 }
 
 /// The live snapshot copies served as one server.
