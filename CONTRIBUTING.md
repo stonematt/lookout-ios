@@ -16,8 +16,8 @@ The app targets iOS 18 on iPhone. Its placeholder bundle id (`APP_BUNDLE_ID`) an
 
 - `Lookout/Server/`: the only network code. `Transport` is the seam; `LookoutServer` builds the paths.
 - `Lookout/Snapshot/`: `SnapshotDecoder` and the decoded types. The only code that reads raw JSON.
-- `Lookout/App/`: the app entry and `AppModel`, the app's state.
-- `Lookout/Views/`: views that draw decoded values. `Lookout/Display/Format.swift` formats them.
+- `Lookout/App/`: the app entry, `AppModel` (the app's state), and the stores it keeps between launches: `StationChoiceStore` (the last station per server) and `SnapshotStore` (the last station index and snapshots per server, saved as sent and read back through `SnapshotDecoder`).
+- `Lookout/Views/`: views that draw decoded values. `Lookout/Display/Format.swift` formats them; `Lookout/Display/DataAge.swift` words the age of the newest reading and holds the stale limit.
 - `Lookout/Design/`: `Tokens` (from `Resources/tokens.json`) and `Lexend`.
 - `LookoutTests/Fixtures/`: the checked-in copies of Lookout's documents (below).
 

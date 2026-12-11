@@ -99,12 +99,13 @@ final class AppModel {
     return index.stations.first { $0.mac == wanted } ?? index.defaultStation
   }
 
-  /// Puts the saved snapshot of the station `mac` on screen, or loading when none is saved.
+  /// Puts the saved snapshot of the station `mac` on screen, or loading when none is saved. An
+  /// offline note stays up over a saved snapshot until a read reaches the server.
   private func showSaved(_ mac: String?) {
-    isOffline = false
     if let mac, let snapshot = saved.snapshot(for: mac, on: server.baseURL) {
       phase = .loaded(snapshot)
     } else {
+      isOffline = false
       phase = .loading
     }
   }

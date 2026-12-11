@@ -9,8 +9,9 @@ import SwiftUI
 struct DataAgeNote: View {
   /// When the newest reading was taken, or nil when the station has none.
   let observedAtMs: Int64?
-  /// The station's time zone, for the time of the reading.
-  let timeZone: TimeZone
+  /// The station's time zone, for the time of the reading. Nil when the snapshot's zone is not one
+  /// the phone knows: the line then leaves the time out rather than show it in the wrong zone.
+  let timeZone: TimeZone?
   /// True when the server could not be reached and the snapshot is the saved one.
   let isOffline: Bool
 
@@ -19,8 +20,10 @@ struct DataAgeNote: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: .token(.s1)) {
-      // Ticks each minute of the age, counted from the reading, so the words change on time.
-      TimelineView(.periodic(from: readingDate ?? .now, by: 60)) { context in
+      // Ticks each minute of the age, counted from the reading, so the words change on time. The
+      // tick lands just past each whole minute, because the age turns stale just past 15 minutes.
+      TimelineView(.periodic(from: (readingDate ?? .now).addingTimeInterval(0.001), by: 60)) {
+        context in
         line(DataAge(observedAtMs: observedAtMs, now: context.date))
       }
       if isOffline {
@@ -37,8 +40,12 @@ struct DataAgeNote: View {
     observedAtMs.map { Date(timeIntervalSince1970: Double($0) / 1000) }
   }
 
-  private var stamp: String? {
-    observedAtMs.map { DataAge.stamp($0, timeZone: timeZone) }
+  /// The time of the reading, in ink, or nil without a reading or a known time zone.
+  private var stamp: Text? {
+    guard let observedAtMs, let timeZone else { return nil }
+    return Text(DataAge.stamp(observedAtMs, timeZone: timeZone))
+      .fontWeight(.medium)
+      .foregroundStyle(Color.token(.ink))
   }
 
   private func line(_ age: DataAge) -> some View {
@@ -51,7 +58,7 @@ struct DataAgeNote: View {
       VStack(alignment: .leading, spacing: .token(.s1)) {
         HStack(spacing: .token(.s2)) {
           dot(stale: age.isStale)
-          if let stamp { Text(stamp).fontWeight(.medium).foregroundStyle(Color.token(.ink)) }
+          stamp
         }
         if age.isStale { StaleChip(text: age.text) } else { Text(age.text) }
       }
@@ -63,10 +70,10 @@ struct DataAgeNote: View {
   @ViewBuilder
   private func words(_ age: DataAge) -> some View {
     if age.isStale {
-      if let stamp { Text(stamp).fontWeight(.medium).foregroundStyle(Color.token(.ink)) }
+      stamp
       StaleChip(text: age.text)
     } else if let stamp {
-      Text("\(Text(stamp).fontWeight(.medium).foregroundStyle(Color.token(.ink))) · \(age.text)")
+      Text("\(stamp) · \(age.text)")
     } else {
       Text(age.text)
     }
