@@ -79,4 +79,14 @@ struct DataAgeTests {
       "\(hour % 12 == 0 ? 12 : hour % 12):\(String(format: "%02d", minute)) \(hour < 12 ? "am" : "pm")"
     #expect(stamp.hasSuffix(", \(expected)"))
   }
+
+  // MARK: The note under the live line (#23)
+
+  @Test func eachFailedRefreshHasItsOwnNote() {
+    #expect(DataAgeNote.note(for: .unreachable) == "Offline. Showing the last saved snapshot.")
+    #expect(DataAgeNote.note(for: .unreadable) == "Could not refresh")
+    #expect(
+      DataAgeNote.note(for: .unsupportedSchemaVersion(6))
+        == "The server sends snapshot version 6, which this app cannot read.")
+  }
 }

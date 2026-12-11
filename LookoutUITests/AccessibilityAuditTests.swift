@@ -80,9 +80,11 @@ final class AccessibilityAuditTests: XCTestCase {
     for size in Self.textSizes {
       launch(size: size).terminate()
       let app = launch(["-LookoutServerError"], size: size, fixtures: false)
-      XCTAssertTrue(
-        app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Could not refresh'"))
-          .firstMatch.waitForExistence(timeout: 10))
+      // The saved snapshot's age shows as for stale, and the note says it could not refresh.
+      for words in ["Stale", "Could not refresh"] {
+        let label = NSPredicate(format: "label CONTAINS %@", words)
+        XCTAssertTrue(app.staticTexts.matching(label).firstMatch.waitForExistence(timeout: 10))
+      }
       try audit(app)
     }
   }

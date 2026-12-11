@@ -345,14 +345,6 @@ struct AppModelTests {
     #expect(model.snapshot?.station.mac == station.mac)
     #expect(model.refreshFailure == nil)
   }
-
-  @Test func eachRefreshFailureHasItsOwnNote() {
-    #expect(DataAgeNote.note(for: .unreachable) == "Offline. Showing the last saved snapshot.")
-    #expect(DataAgeNote.note(for: .unreadable) == "Could not refresh")
-    #expect(
-      DataAgeNote.note(for: .unsupportedSchemaVersion(6))
-        == "The server sends snapshot version 6, which this app cannot read.")
-  }
 }
 
 /// The live snapshot copies served as one server, with the default station's dashboard
