@@ -566,7 +566,7 @@
     ${fig(phoneOverview({ id: "ph-ax-rain", ax: true, scroll: 1420 }), `<b>Large Dynamic Type, accessibility 3, rain tile.</b> The story sentence runs to several lines. The season line stacks, and each wet-hours meter becomes label, bar, value. The chart keeps its shape with larger labels.`)}
   </div>
   <div class="row" style="margin-top:56px">
-    ${fig(phoneSettings({ id: "ph-set-ok", state: "ok" }), `<b>Settings, server checked.</b> Reached from the gear in the nav bar; a sheet with Done. One field, "Lookout server", defaulting to ${DEFAULT_SERVER}, so a friend can point the app at his own Lookout. After the check, the server's stations are listed from its station index. <span class='q'>Open: does changing the server drop the saved snapshot and the last station choice?</span>`)}
+    ${fig(phoneSettings({ id: "ph-set-ok", state: "ok" }), `<b>Settings, server checked.</b> Reached from the gear in the nav bar; a sheet with Done. One field, "Lookout server", defaulting to ${DEFAULT_SERVER}, so a friend can point the app at their own Lookout. After the check, the server's stations are listed from its station index. <span class='q'>Open: does changing the server drop the saved snapshot and the last station choice?</span>`)}
     ${fig(phoneSettings({ id: "ph-set-err", state: "err", server: "https://lookout.example.org" }), `<b>Settings, server could not be read.</b> The check runs when the address is committed (Return, or Done). It names the problem and the recovery, and the app keeps the previous server. <span class="sample">sample</span> The address is made up.`)}
   </div>
   <div class="row" style="margin-top:56px">
