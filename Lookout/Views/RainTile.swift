@@ -1,17 +1,23 @@
 import Charts
 import SwiftUI
 
-/// What the rain tile draws, read from the snapshot's `rain_now` and the open event's curve
-/// (`rain_events.open_curve`). It formats values and chooses none (ADR-0002).
+/// What the rain tile draws, read from the snapshot's `rain_now` and the now story's chart
+/// (`rain_now.last_3_hours`). It formats values and chooses none (ADR-0002).
 struct RainTileContent: Equatable {
-  /// One reading of the open event's curve.
-  struct CurvePoint: Equatable {
-    let date: Date
-    /// The event rain so far at this reading.
-    let inches: Double
-    /// The run of readings this one belongs to: a gap over 10 minutes, or a reading with no
-    /// value, starts a new run, so the line never bridges what is missing.
-    let segment: Int
+  /// One 5-minute slot of the now story's chart.
+  struct Slot: Equatable {
+    let start: Date
+    let end: Date
+    /// The rain in the slot; nil when the slot has no reading.
+    let rainIn: Double?
+    /// The event's running total at the slot's end; nil where Lookout has none.
+    let totalIn: Double?
+    /// The run of the event-total line this slot belongs to: a slot with no total starts a new
+    /// run, so the line never bridges what is missing.
+    let run: Int
+
+    /// Where the event-total line passes through the slot, as the board draws it.
+    var middle: Date { start.addingTimeInterval(end.timeIntervalSince(start) / 2) }
   }
 
   /// `Raining` while Lookout says it is raining, else `Rain`.
@@ -22,11 +28,12 @@ struct RainTileContent: Equatable {
   /// it rains and outside the story.
   let lastRainLabel: String
   let lastRain: String
-  /// The open event's accumulation, oldest first; nil when no event is open. The last point is
-  /// the now dot.
-  let curve: [CurvePoint]?
+  /// The now story's slots, oldest first; nil outside the story, when the tile draws no chart.
+  let slots: [Slot]?
   /// The station's time zone; nil when the snapshot names one the device does not know.
   let timeZone: TimeZone?
+  /// The chart's legend, as the board reads it: the bars, then the line.
+  static let legend = ["rain each 5 min", "event total"]
 
   init(snapshot: DashboardSnapshot) {
     let rain = snapshot.rainNow
@@ -39,37 +46,45 @@ struct RainTileContent: Equatable {
       timeZone.map {
         Format.stationTime(rain.lastRainMs, in: $0, builtAtMs: snapshot.builtAtMs)
       } ?? Format.missing
-    curve = snapshot.rainEvents.openCurve.map(Self.points)
+    slots = rain.last3Hours.map(Self.slots)
   }
 
-  /// A date's station-local hour, 0 to 23, for the curve's axis labels; nil without a known
-  /// time zone.
-  func stationHour(_ date: Date) -> Int? {
-    timeZone.map { Calendar.station($0).component(.hour, from: date) }
+  /// The slots with rain to draw as bars: a slot with no reading draws none.
+  var bars: [Slot] { (slots ?? []).filter { ($0.rainIn ?? 0) > 0 } }
+
+  /// The slots the event-total line passes through.
+  var line: [Slot] { (slots ?? []).filter { $0.totalIn != nil } }
+
+  /// The now dot: the last slot's total, where the line ends; nil when that total is missing.
+  var now: Slot? { slots?.last.flatMap { $0.totalIn == nil ? nil : $0 } }
+
+  /// The time under the chart's axis, in station time; nil without a known time zone.
+  func clock(_ date: Date) -> String? {
+    timeZone.map { Format.clock(date, in: $0) }
   }
 
-  private static func points(_ curve: EventCurve) -> [CurvePoint] {
-    var segment = 0
-    var points: [CurvePoint] = []
-    for index in curve.tMs.indices {
-      if index < curve.gapMinutes.count, curve.gapMinutes[index] != nil { segment += 1 }
-      guard index < curve.eventIn.count, let inches = curve.eventIn[index] else {
-        segment += 1
-        continue
-      }
-      points.append(
-        CurvePoint(date: Date(snapshotMs: curve.tMs[index]), inches: inches, segment: segment))
+  private static func slots(_ story: RainSlots) -> [Slot] {
+    let length = TimeInterval(story.slotMinutes * 60)
+    let start = Date(snapshotMs: story.startMs)
+    var run = 0
+    return story.rainIn.indices.map { index in
+      let totalIn = index < story.totalIn.count ? story.totalIn[index] : nil
+      if totalIn == nil { run += 1 }
+      let slotStart = start.addingTimeInterval(length * Double(index))
+      return Slot(
+        start: slotStart, end: slotStart.addingTimeInterval(length),
+        rainIn: story.rainIn[index], totalIn: totalIn, run: run)
     }
-    return points
   }
 }
 
-/// The rain tile on the Overview: the event total, when rain stopped, and the open event's
-/// accumulation curve ending in the now dot. It draws what the snapshot says and decides nothing.
+/// The rain tile on the Overview: the event total, when rain stopped, and the now story's last
+/// 3 hours: rain each 5 minutes as bars and the event total as a line ending in the now dot. It
+/// draws what the snapshot says and decides nothing.
 struct RainTile: View {
   private let content: RainTileContent
   /// The chart grows with the text so its axis labels keep their room at large sizes.
-  @ScaledMetric(relativeTo: .caption) private var chartHeight: CGFloat = 120
+  @ScaledMetric(relativeTo: .caption) private var chartHeight: CGFloat = 110
 
   init(snapshot: DashboardSnapshot) {
     content = RainTileContent(snapshot: snapshot)
@@ -84,8 +99,11 @@ struct RainTile: View {
         HStack(alignment: .top, spacing: .token(.s4)) { stats }
         VStack(alignment: .leading, spacing: .token(.s3)) { stats }
       }
-      if let curve = content.curve, !curve.isEmpty {
-        chart(curve)
+      if let slots = content.slots, let first = slots.first, let last = slots.last {
+        VStack(alignment: .leading, spacing: .token(.s1)) {
+          chart(from: first.start, to: last.end)
+          legend
+        }
       }
     }
     .padding(.token(.tilePadPhone))
@@ -113,54 +131,112 @@ struct RainTile: View {
     .accessibilityElement(children: .combine)
   }
 
-  private func chart(_ curve: [RainTileContent.CurvePoint]) -> some View {
-    Chart {
-      ForEach(Array(curve.enumerated()), id: \.offset) { _, point in
+  // The bars and the line keep their own scales, as on the board: the tallest bar reaches the
+  // grid line, the event total the top. The floors keep a trace of rain from filling the chart.
+  private static let barTop = 0.77
+  private static let barFloorIn = 0.02
+  private static let totalFloorIn = 0.05
+
+  private func chart(from start: Date, to end: Date) -> some View {
+    let barScale = max(Self.barFloorIn, content.bars.compactMap(\.rainIn).max() ?? 0)
+    let totalScale = max(Self.totalFloorIn, content.line.compactMap(\.totalIn).max() ?? 0)
+    let middle = start.addingTimeInterval(end.timeIntervalSince(start) / 2)
+    return Chart {
+      RuleMark(y: .value("Grid", Self.barTop))
+        .foregroundStyle(Color.token(.rule))
+        .lineStyle(StrokeStyle(lineWidth: 1))
+      RuleMark(y: .value("Base", 0))
+        .foregroundStyle(Color.token(.ruleStrong))
+        .lineStyle(StrokeStyle(lineWidth: 1))
+      ForEach(content.bars, id: \.start) { slot in
+        BarMark(
+          xStart: .value("Start", slot.start),
+          xEnd: .value("End", slot.end.addingTimeInterval(-30)),
+          y: .value("Rain each 5 min", (slot.rainIn ?? 0) / barScale * Self.barTop)
+        )
+        .foregroundStyle(Color.token(.rainBar))
+      }
+      ForEach(content.line, id: \.start) { slot in
         LineMark(
-          x: .value("Time", point.date),
-          y: .value("Event rain", point.inches),
-          series: .value("Run", point.segment)
+          x: .value("Time", slot.middle),
+          y: .value("Event total", (slot.totalIn ?? 0) / totalScale),
+          series: .value("Run", slot.run)
         )
         .foregroundStyle(Color.token(.rainLine))
-        .lineStyle(StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
+        .lineStyle(StrokeStyle(lineWidth: 3.5, lineCap: .round, lineJoin: .round))
       }
-      if let now = curve.last {
+      if let now = content.now, let total = now.totalIn {
         // The tile-coloured ring the board draws around the now dot.
-        PointMark(x: .value("Time", now.date), y: .value("Event rain", now.inches))
+        PointMark(x: .value("Time", now.middle), y: .value("Event total", total / totalScale))
           .symbolSize(180)
           .foregroundStyle(Color.token(.tile))
-        PointMark(x: .value("Time", now.date), y: .value("Event rain", now.inches))
+        PointMark(x: .value("Time", now.middle), y: .value("Event total", total / totalScale))
           .symbolSize(90)
           .foregroundStyle(Color.token(.now))
+          .annotation(position: .leading, spacing: 6) {
+            Text(Format.inches(total))
+              .lexend(.annotation, relativeTo: .caption)
+              .foregroundStyle(Color.token(.now))
+          }
       }
     }
+    .chartXScale(domain: start...end)
+    .chartYScale(domain: 0...1.08)
+    .chartYAxis(.hidden)
     .chartXAxis {
-      AxisMarks(values: .automatic(desiredCount: 3)) { value in
-        AxisGridLine().foregroundStyle(Color.token(.rule))
-        AxisValueLabel {
-          if let date = value.as(Date.self), let hour = content.stationHour(date) {
-            Text(Format.hour(hour))
-          }
+      AxisMarks(values: [start, middle, end]) { value in
+        AxisValueLabel(anchor: anchor(for: value.index)) {
+          Text(axisLabel(value.index, value.as(Date.self)))
         }
         .foregroundStyle(Color.token(.ink3))
       }
     }
-    .chartYAxis {
-      AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) { value in
-        AxisGridLine().foregroundStyle(Color.token(.rule))
-        AxisValueLabel {
-          if let inches = value.as(Double.self) {
-            Text(Format.inchesNumber(inches))
-          }
-        }
-        .foregroundStyle(Color.token(.ink3))
-      }
-    }
-    .environment(\.timeZone, content.timeZone ?? .gmt)
-    .frame(height: min(chartHeight, 180))
+    .frame(height: min(chartHeight, 170))
     // Past this size the axis labels collide; the stats above carry the same values in full size.
     .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     .accessibilityElement(children: .ignore)
-    .accessibilityLabel("Event rain over time, \(content.eventTotal) so far")
+    .accessibilityLabel("Rain each 5 minutes and the event total, last 3 hours")
+    .accessibilityValue("\(content.eventTotal) event total")
+  }
+
+  /// The board's axis: the start and middle of the 3 hours by the clock, then `now`.
+  private func axisLabel(_ index: Int, _ date: Date?) -> String {
+    if index == 2 { return "now" }
+    return date.flatMap(content.clock) ?? Format.missing
+  }
+
+  private func anchor(for index: Int) -> UnitPoint {
+    switch index {
+    case 0: .topLeading
+    case 2: .topTrailing
+    default: .top
+    }
+  }
+
+  private var legend: some View {
+    ViewThatFits(in: .horizontal) {
+      HStack(spacing: .token(.s4)) { legendItems }
+      VStack(alignment: .leading, spacing: .token(.s1)) { legendItems }
+    }
+    .accessibilityHidden(true)
+  }
+
+  @ViewBuilder
+  private var legendItems: some View {
+    legendItem(RainTileContent.legend[0]) {
+      RoundedRectangle(cornerRadius: 1).fill(Color.token(.rainBar)).frame(width: 10, height: 10)
+    }
+    legendItem(RainTileContent.legend[1]) {
+      Capsule().fill(Color.token(.rainLine)).frame(width: 14, height: 3)
+    }
+  }
+
+  private func legendItem(_ label: String, @ViewBuilder swatch: () -> some View) -> some View {
+    HStack(spacing: .token(.s2)) {
+      swatch()
+      Text(label)
+        .lexend(.label, relativeTo: .caption)
+        .foregroundStyle(Color.token(.ink3))
+    }
   }
 }

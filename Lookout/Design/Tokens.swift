@@ -99,6 +99,7 @@ enum ColorToken: String, CaseIterable, Sendable {
   case inkOnNow = "ink-on-now"
   case now
   case rainLine = "rain-line"
+  case rainBar = "rain-bar"
   case rule
 }
 

@@ -8,18 +8,22 @@ extension Format {
     let date = Date(snapshotMs: ms)
     let sameDay = Calendar.station(timeZone).isDate(
       date, inSameDayAs: Date(snapshotMs: builtAtMs))
+    return time(date, in: timeZone, format: sameDay ? "h:mm a" : "MMM d, h:mm a")
+  }
+
+  /// A clock time in the station's time zone: `4:25 pm`.
+  static func clock(_ date: Date, in timeZone: TimeZone) -> String {
+    time(date, in: timeZone, format: "h:mm a")
+  }
+
+  private static func time(_ date: Date, in timeZone: TimeZone, format: String) -> String {
     let formatter = DateFormatter()
     formatter.locale = Locale(identifier: "en_US_POSIX")
     formatter.timeZone = timeZone
     formatter.amSymbol = "am"
     formatter.pmSymbol = "pm"
-    formatter.dateFormat = sameDay ? "h:mm a" : "MMM d, h:mm a"
+    formatter.dateFormat = format
     return formatter.string(from: date)
-  }
-
-  /// A rain amount's number alone, in the style of `inches`, for a chart axis: `0.20`.
-  static func inchesNumber(_ value: Double) -> String {
-    String(format: "%.2f", value)
   }
 }
 

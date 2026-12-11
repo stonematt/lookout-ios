@@ -13,8 +13,6 @@ struct DashboardSnapshot: Decodable, Sendable, Equatable {
   let temperatureContext: TemperatureContext
   /// Last rain and the now story (Lookout ADR-0011).
   let rainNow: RainNow
-  /// The Rain Events tab; the app reads only the open event's curve.
-  let rainEvents: RainEvents
   /// The last 48 hours in slots; null without readings. The temperature zoom draws today from it.
   let conditionRibbon: ConditionRibbon?
 }
@@ -111,22 +109,18 @@ struct RainNow: Decodable, Sendable, Equatable {
   let eventStartMs: Int64?
   /// That event's rain; null when `eventStartMs` is.
   let eventTotalIn: Double?
+  /// The story's chart; null outside the now story.
+  let last3Hours: RainSlots?
 }
 
-/// The Rain Events tab. Only the open event's curve is decoded.
-struct RainEvents: Decodable, Sendable, Equatable {
-  /// The curve of the live event; null when no event is live.
-  let openCurve: EventCurve?
-}
-
-/// One event's readings as parallel arrays, oldest first.
-struct EventCurve: Decodable, Sendable, Equatable {
+/// The now story's chart: the 3 hours up to the build in slots of `slotMinutes`, oldest first.
+/// Slot `i` starts `i * slotMinutes` after `startMs`; the last slot ends at the build.
+struct RainSlots: Decodable, Sendable, Equatable {
   let startMs: Int64
-  /// Its end, or the newest reading while it is open.
-  let endMs: Int64
-  let tMs: [Int64]
-  /// The event rain so far at each reading; null where it is not known.
-  let eventIn: [Double?]
-  /// The gap before a reading when over 10 minutes, else null.
-  let gapMinutes: [Double?]
+  let slotMinutes: Int
+  /// Each slot's rain; null for a slot with no reading (missing, never dry).
+  let rainIn: [Double?]
+  /// The event's running total at each slot's end, ending at the event total; null for a slot
+  /// that ends before the event's start, and for every slot when no event holds last rain.
+  let totalIn: [Double?]
 }

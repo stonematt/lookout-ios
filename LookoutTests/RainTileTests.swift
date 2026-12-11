@@ -4,79 +4,130 @@ import Testing
 
 @testable import Lookout
 
-/// The rain tile, drawn from the snapshot copies with and without an open rain event.
+/// The rain tile, drawn from the snapshot copies with the now story's chart (`last_3_hours`)
+/// present and with it null.
 @MainActor
 struct RainTileTests {
   private func snapshot(_ path: String) throws -> DashboardSnapshot {
     try SnapshotDecoder.dashboard(from: Fixtures.data(path))
   }
 
-  /// The live Lookout Post copy with its open event closed: no `active_rain_event` and no open
-  /// curve, as Lookout publishes once the catalog closes the event. `rain_now` still holds it.
-  private func liveWithoutOpenEvent() throws -> DashboardSnapshot {
+  /// A real copy with one value of its `last_3_hours` changed.
+  private func live(_ change: @escaping (inout [String: Any]) -> Void) throws -> DashboardSnapshot {
     try SnapshotDecoder.dashboard(
       from: Fixtures.data("live/dashboard.json") { document in
-        document["active_rain_event"] = NSNull()
-        var events = document["rain_events"] as! [String: Any]
-        events["open_curve"] = NSNull()
-        document["rain_events"] = events
+        var rainNow = document["rain_now"] as! [String: Any]
+        var story = rainNow["last_3_hours"] as! [String: Any]
+        change(&story)
+        rainNow["last_3_hours"] = story
+        document["rain_now"] = rainNow
       })
   }
 
-  @Test func decodesTheOpenEventAndItsCurve() throws {
+  /// The live Lookout Post copy with `last_3_hours` null, the event still in `rain_now`.
+  private func liveWithoutTheChart() throws -> DashboardSnapshot {
+    try SnapshotDecoder.dashboard(
+      from: Fixtures.data("live/dashboard.json") { document in
+        var rainNow = document["rain_now"] as! [String: Any]
+        rainNow["last_3_hours"] = NSNull()
+        document["rain_now"] = rainNow
+      })
+  }
+
+  @Test func decodesTheNowStorysChart() throws {
     let snapshot = try snapshot("live/dashboard.json")
     #expect(snapshot.rainNow.raining == false)
     #expect(snapshot.rainNow.lastRainMs == 1_796_874_900_000)
     #expect(snapshot.rainNow.eventTotalIn == 0.24)
-    let curve = try #require(snapshot.rainEvents.openCurve)
-    #expect(curve.tMs.count == 185)
-    #expect(curve.eventIn.count == curve.tMs.count)
-    #expect(curve.gapMinutes.count == curve.tMs.count)
+    let story = try #require(snapshot.rainNow.last3Hours)
+    #expect(story.startMs == 1_796_874_600_000)
+    #expect(story.slotMinutes == 5)
+    #expect(story.rainIn.count == 36)
+    #expect(story.totalIn.count == 36)
   }
 
-  @Test func decodesASnapshotWithNoEvent() throws {
+  @Test func decodesNoChartOutsideTheNowStory() throws {
     let snapshot = try snapshot("golden/snapshots/dry.dashboard.json")
-    #expect(snapshot.rainEvents.openCurve == nil)
+    #expect(snapshot.rainNow.last3Hours == nil)
     #expect(snapshot.rainNow.eventTotalIn == nil)
     #expect(snapshot.rainNow.lastRainMs == 1_763_398_500_000)
   }
 
-  @Test func showsTheOpenEventAfterRainStopped() throws {
+  @Test func drawsTheLastThreeHoursAfterRainStopped() throws {
     let content = RainTileContent(snapshot: try snapshot("live/dashboard.json"))
     #expect(content.kicker == "Rain")
     #expect(content.eventTotal == "0.24 in")
     #expect(content.lastRainLabel == "rain stopped")
     #expect(content.lastRain == "7:55 pm")
-    let curve = try #require(content.curve)
-    #expect(curve.last?.inches == 0.24)
-    #expect(curve.last?.date == Date(snapshotMs: 1_796_885_340_000))
-    #expect(Set(curve.map(\.segment)).count == 2, "the one gap over 10 minutes breaks the line")
-    #expect(content.stationHour(curve.last!.date) == 22, "the axis reads station-local hours")
+    let slots = try #require(content.slots)
+    #expect(slots.count == 36)
+    #expect(slots.first?.start == Date(snapshotMs: 1_796_874_600_000))
+    #expect(slots.last?.end == Date(snapshotMs: 1_796_874_600_000 + 180 * 60_000))
+    #expect(content.bars.map(\.rainIn) == [0.01], "the one slot that rained draws the one bar")
+    #expect(content.line.count == 36)
+    #expect(Set(content.line.map(\.run)).count == 1)
+    #expect(content.now == slots.last, "the line ends in the now dot")
+    #expect(content.now?.totalIn == 0.24)
+    #expect(content.clock(slots[0].start) == "7:50 pm", "the axis reads station time")
+    #expect(RainTileContent.legend == ["rain each 5 min", "event total"])
   }
 
-  @Test func showsTheOpenEventWhileRaining() throws {
+  @Test func drawsTheLastThreeHoursWhileRaining() throws {
     let content = RainTileContent(snapshot: try snapshot("golden/snapshots/raining.dashboard.json"))
     #expect(content.kicker == "Raining")
     #expect(content.eventTotal == "0.30 in")
     #expect(content.lastRainLabel == "last rain")
     #expect(content.lastRain == "4:25 pm")
-    #expect(content.curve?.last?.inches == 0.3)
+    let slots = try #require(content.slots)
+    #expect(slots[30...34].allSatisfy { $0.rainIn == nil }, "slots with no reading stay missing")
+    #expect(content.bars.count == 25, "and draw no bar")
+    #expect(!content.bars.contains { $0.rainIn == nil })
+    #expect(content.line.count == 30, "the line starts where the event's total does")
+    #expect(Set(content.line.map(\.run)).count == 1)
+    #expect(content.now?.totalIn == 0.3)
   }
 
-  @Test func showsAnEndedEventWithoutACurve() throws {
-    let content = RainTileContent(snapshot: try liveWithoutOpenEvent())
-    #expect(content.eventTotal == "0.24 in")
-    #expect(content.lastRain == "7:55 pm")
-    #expect(content.curve == nil)
+  @Test func breaksTheLineAtASlotWithNoTotal() throws {
+    let content = RainTileContent(
+      snapshot: try live { story in
+        var totals = story["total_in"] as! [Any]
+        totals[20] = NSNull()
+        story["total_in"] = totals
+      })
+    let slots = try #require(content.slots)
+    #expect(content.line.count == 35, "the missing total is not drawn")
+    #expect(slots[19].run != slots[21].run, "and the line does not bridge it")
   }
 
-  @Test func keepsTheEventTotalMissingOutsideTheNowStory() throws {
+  @Test func drawsNoNowDotWithoutTheLastTotal() throws {
+    let content = RainTileContent(
+      snapshot: try live { story in
+        var totals = story["total_in"] as! [Any]
+        totals[35] = NSNull()
+        story["total_in"] = totals
+      })
+    #expect(content.now == nil)
+    #expect(content.line.count == 35)
+  }
+
+  @Test func drawsNoChartOutsideTheNowStory() throws {
     let content = RainTileContent(snapshot: try snapshot("golden/snapshots/dry.dashboard.json"))
     #expect(content.kicker == "Rain")
     #expect(content.eventTotal == Format.missing)
     #expect(content.lastRainLabel == "last rain")
     #expect(content.lastRain == "Nov 17, 8:55 am")
-    #expect(content.curve == nil)
+    #expect(content.slots == nil)
+    #expect(content.bars.isEmpty)
+    #expect(content.line.isEmpty)
+    #expect(content.now == nil)
+  }
+
+  @Test func keepsItsNumbersWithoutTheChart() throws {
+    let content = RainTileContent(snapshot: try liveWithoutTheChart())
+    #expect(content.slots == nil)
+    #expect(content.eventTotal == "0.24 in")
+    #expect(content.lastRainLabel == "rain stopped")
+    #expect(content.lastRain == "7:55 pm")
   }
 
   @Test func keepsAMissingLastRainMissing() throws {
@@ -90,23 +141,7 @@ struct RainTileTests {
     #expect(content.lastRain == Format.missing)
   }
 
-  @Test func breaksTheLineAtAReadingWithNoValue() throws {
-    let data = try Fixtures.data("live/dashboard.json") { document in
-      var events = document["rain_events"] as! [String: Any]
-      var curve = events["open_curve"] as! [String: Any]
-      var eventIn = curve["event_in"] as! [Any]
-      eventIn[10] = NSNull()
-      curve["event_in"] = eventIn
-      events["open_curve"] = curve
-      document["rain_events"] = events
-    }
-    let content = RainTileContent(snapshot: try SnapshotDecoder.dashboard(from: data))
-    let curve = try #require(content.curve)
-    #expect(curve.count == 184, "the missing reading is not drawn")
-    #expect(curve[9].segment != curve[10].segment, "and the line does not bridge it")
-  }
-
-  @Test func keepsLastRainMissingInAnUnknownTimeZone() throws {
+  @Test func keepsTimesMissingInAnUnknownTimeZone() throws {
     let data = try Fixtures.data("live/dashboard.json") { document in
       var station = document["station"] as! [String: Any]
       station["tz"] = "Not/AZone"
@@ -114,7 +149,7 @@ struct RainTileTests {
     }
     let content = RainTileContent(snapshot: try SnapshotDecoder.dashboard(from: data))
     #expect(content.lastRain == Format.missing)
-    #expect(content.stationHour(Date(snapshotMs: 1_796_885_340_000)) == nil)
+    #expect(content.clock(Date(snapshotMs: 1_796_874_600_000)) == nil)
   }
 
   @Test(arguments: [
@@ -129,8 +164,10 @@ struct RainTileTests {
     #expect(largest.size.height > regular.size.height, "large text reflows taller, not wider")
   }
 
-  @Test func drawsWithoutAnOpenEvent() throws {
-    #expect(render(try liveWithoutOpenEvent(), size: .large) != nil)
+  @Test func drawsShorterWithoutTheChart() throws {
+    let withChart = try #require(render(try snapshot("live/dashboard.json"), size: .large))
+    let without = try #require(render(try liveWithoutTheChart(), size: .large))
+    #expect(without.size.height < withChart.size.height)
   }
 
   private func render(_ snapshot: DashboardSnapshot, size: DynamicTypeSize) -> UIImage? {
