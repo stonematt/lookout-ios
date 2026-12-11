@@ -5,6 +5,10 @@ import SwiftUI
 struct NowTile: View {
   let snapshot: DashboardSnapshot
 
+  /// Whether the temperature zoom is pushed. A DEBUG build opens it at launch with
+  /// `-LookoutTemperatureZoom YES`, so the simulator can reach it without a tap.
+  @State private var showsZoom = false
+
   private var today: TemperaturePeriod? { snapshot.temperatureContext.today }
 
   var body: some View {
@@ -33,16 +37,42 @@ struct NowTile: View {
     .frame(maxWidth: .infinity, alignment: .leading)
     .background(
       Color.token(.nowSurface),
-      in: RoundedRectangle(cornerRadius: .token(.radiusTilePhone), style: .continuous))
+      in: RoundedRectangle(cornerRadius: .token(.radiusTilePhone), style: .continuous)
+    )
+    .navigationDestination(isPresented: $showsZoom) {
+      TemperatureZoomView(snapshot: snapshot)
+    }
+    #if DEBUG
+      .task {
+        // Pushed once the tile is on screen, as a tap would.
+        if NowTile.opensZoomAtLaunch {
+          NowTile.opensZoomAtLaunch = false
+          showsZoom = true
+        }
+      }
+    #endif
   }
 
+  /// The temperature, which pushes the temperature zoom.
   private var temperature: some View {
-    Text(Format.degrees(snapshot.current.temperatureF))
-      .lexend(.displayPhone, relativeTo: .largeTitle)
-      .foregroundStyle(Color.token(.ink))
-      .lineLimit(1)
-      .accessibilityLabel("Temperature \(Format.degrees(snapshot.current.temperatureF))")
+    Button {
+      showsZoom = true
+    } label: {
+      Text(Format.degrees(snapshot.current.temperatureF))
+        .lexend(.displayPhone, relativeTo: .largeTitle)
+        .foregroundStyle(Color.token(.ink))
+        .lineLimit(1)
+    }
+    .buttonStyle(.plain)
+    .accessibilityLabel("Temperature \(Format.degrees(snapshot.current.temperatureF))")
+    .accessibilityHint("Shows the temperature zoom")
   }
+
+  #if DEBUG
+    /// Read once, so the zoom opens at launch and not again on a later tile.
+    @MainActor private static var opensZoomAtLaunch = UserDefaults.standard.bool(
+      forKey: "LookoutTemperatureZoom")
+  #endif
 
   @ViewBuilder
   private func stats(axis: Axis) -> some View {
