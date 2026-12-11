@@ -1,0 +1,34 @@
+import Testing
+
+@testable import Lookout
+
+struct FormatTests {
+  @Test func roundsTemperaturesToWholeDegrees() {
+    #expect(Format.degrees(52.3) == "52°")
+    #expect(Format.degrees(-2.6) == "−3°")
+  }
+
+  @Test func showsAMissingValueAsMissing() {
+    #expect(Format.degrees(nil) == Format.missing)
+    #expect(Format.inches(nil) == Format.missing)
+  }
+
+  @Test func showsRainInInches() {
+    #expect(Format.inches(0.25) == "0.25 in")
+    #expect(Format.inches(0) == "0.00 in")
+  }
+
+  @Test func wordsTheHour() {
+    #expect(Format.hour(0) == "midnight")
+    #expect(Format.hour(9) == "9 am")
+    #expect(Format.hour(12) == "noon")
+    #expect(Format.hour(22) == "10 pm")
+  }
+
+  @Test func wordsNowAgainstUsual() {
+    #expect(Format.nowDelta(UsualNow(hour: 22, deltaF: 12)) == "+12° on usual for 10 pm")
+    #expect(Format.nowDelta(UsualNow(hour: 23, deltaF: -1)) == "−1° on usual for 11 pm")
+    #expect(Format.nowDelta(UsualNow(hour: 16, deltaF: 0)) == "at usual for 4 pm")
+    #expect(Format.nowDelta(nil) == nil)
+  }
+}

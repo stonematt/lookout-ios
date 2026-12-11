@@ -2,7 +2,7 @@
 
 The native iPhone and iPad app for Lookout, a weather station dashboard. The app is a presentation layer. It reads the snapshot that Lookout publishes and draws it in SwiftUI. It decides nothing itself.
 
-No code yet. Decisions so far: `docs/adr/`, then `docs/seed-decisions.md` for the rest.
+A SwiftUI app generated from `project.yml` (XcodeGen); setup and the gates are in `CONTRIBUTING.md`. Decisions so far: `docs/adr/`, then `docs/seed-decisions.md` for the rest.
 
 ## Lookout is upstream
 

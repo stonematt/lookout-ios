@@ -1,0 +1,72 @@
+# The Xcode project is generated from this file: run `xcodegen generate`.
+# Lookout.xcodeproj is not committed; a setting that lives only there is lost on the next generate.
+name: Lookout
+options:
+  deploymentTarget:
+    iOS: "18.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    # Placeholder until Matt confirms it (seed decisions, "Open"). Set only here.
+    APP_BUNDLE_ID: com.stonecover.lookout
+    # Signing: left empty on purpose. Pick your own team in Xcode locally; never commit a team ID.
+    DEVELOPMENT_TEAM: ""
+    CODE_SIGN_STYLE: Automatic
+targets:
+  Lookout:
+    type: application
+    platform: iOS
+    sources:
+      - path: Lookout
+        excludes:
+          - Resources/Fonts/OFL.txt
+      - path: Lookout/Resources/Fonts/OFL.txt
+        buildPhase: none
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID)
+        # The Home Screen name: a placeholder until Matt confirms it (seed decisions, "Open"). Set only here.
+        INFOPLIST_KEY_CFBundleDisplayName: Lookout
+        PRODUCT_NAME: Lookout
+        # 1 = iPhone. The first release is iPhone only (PRODUCT.md); the iPad layout is the second.
+        TARGETED_DEVICE_FAMILY: "1"
+        GENERATE_INFOPLIST_FILE: YES
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        ENABLE_PREVIEWS: YES
+    info:
+      path: Lookout/Info.plist
+      properties:
+        # A bundled font must be listed here for iOS to register it at launch.
+        UIAppFonts:
+          - Lexend-wght.ttf
+        # An empty launch screen dictionary gives a plain launch screen with no storyboard.
+        UILaunchScreen: {}
+  LookoutTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: LookoutTests
+        excludes:
+          - Fixtures
+      - path: LookoutTests/Fixtures
+        type: folder
+        buildPhase: resources
+    dependencies:
+      - target: Lookout
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID).tests
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/Lookout.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Lookout
+        BUNDLE_LOADER: $(TEST_HOST)
+schemes:
+  Lookout:
+    build:
+      targets:
+        Lookout: all
+        LookoutTests: [test]
+    test:
+      targets:
+        - LookoutTests
