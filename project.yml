@@ -81,6 +81,9 @@ schemes:
         LookoutTests: [test]
         LookoutUITests: [test]
     test:
-      targets:
-        - LookoutTests
-        - LookoutUITests
+      # The test targets are listed in the test plan. It turns test timeouts on, because the
+      # accessibility audit then gets the test's time allowance instead of Xcode's 15 seconds
+      # (CONTRIBUTING, Tests).
+      testPlans:
+        - path: Lookout.xctestplan
+          defaultPlan: true
