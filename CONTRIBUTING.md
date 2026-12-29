@@ -102,14 +102,14 @@ Each `xcodegen generate` resets the team to empty, so pick it again after one.
 
 ### Upload a build to TestFlight
 
-These steps go from a clean checkout of `dev` to a build in TestFlight. Every upload is by hand, from Xcode. Each step links the Apple page it was checked against on 2026-12-28. **Not checked** marks a step or label that Apple's public pages did not confirm: trust the screen over this text, and correct it here.
+These steps go from a clean checkout of `dev` to a build in TestFlight. Every upload is by hand, from Xcode. Steps in Apple's tools were checked against Apple's pages on 2026-12-28; the link is on the step or in the line above its list. **Not checked** marks a step or label that Apple's public pages did not confirm: trust the screen over this text, and correct it here.
 
 What each part waits on:
 
 | Part | Waits on |
 | --- | --- |
 | First upload | the app icon (#33), Apple's approval of the LLC's enrollment, the signing team, the app record |
-| Friends join | your own week of use, the privacy policy page (stonematt/lookout#807) and its link in Settings, the `lookout@stonecover.com` mailbox, Apple's beta review |
+| Friends join | your own week of use with no serious problem, the privacy policy page (stonematt/lookout#807) and its link in Settings, the `lookout@stonecover.com` mailbox, Apple's beta review |
 
 #### Version and build number
 
@@ -161,7 +161,7 @@ The text to paste is in [docs/testflight.md](docs/testflight.md).
 
 **Friends (external testing).** Start when everything in the "Friends join" row above is done. Apple requires the internal group to exist first. ([Apple: invite external testers](https://developer.apple.com/help/app-store-connect/test-a-beta-version/invite-external-testers))
 
-1. In the TestFlight tab, under Additional, click [Test Information](https://developer.apple.com/help/app-store-connect/test-a-beta-version/provide-test-information). Paste the beta description, enter `lookout@stonecover.com` as the Feedback Email, and fill in your contact information and the review notes. **Not checked:** the labels of the contact, sign-in and review notes fields, and whether there is a privacy policy field. If there is one, enter `https://lookout.stonecover.com/privacy`.
+1. In the TestFlight tab, under Additional, click [Test Information](https://developer.apple.com/help/app-store-connect/test-a-beta-version/provide-test-information). Paste the beta description, enter `lookout@stonecover.com` as the Feedback Email, fill in your contact information, and paste the review notes. **Not checked:** the labels of the contact, sign-in and review notes fields, and whether there is a privacy policy field. If there is one, enter `https://lookout.stonecover.com/privacy`.
 2. Click the add button (+) next to External Testing, name the group and click Create.
 3. In the group, click Add Builds, select the build and click Add. Paste the "What to Test" text and click Submit Review. The first build gets a full review; later builds of the same version might not.
 4. Click the add button (+) next to Testers and add each friend by email address, Kurt first.

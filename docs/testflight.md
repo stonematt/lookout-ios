@@ -53,7 +53,7 @@ I'd most like to know:
 - Did it open on a station with real numbers, without any setup?
 - Is anything cut off or hard to read, especially if you use large text, dark mode or VoiceOver?
 - Tap the big temperature. Does the Temperature screen make sense to you?
-- Turn on Airplane Mode and open the app again. It should show the last numbers it saved and say you're offline.
+- Turn on Airplane Mode and pull down on the main screen to refresh. It should keep the last numbers it saved and say you're offline.
 
 If you run your own Lookout server:
 1. Tap the gear at the top right to open Settings.
