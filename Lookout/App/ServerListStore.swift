@@ -4,8 +4,8 @@ import Foundation
 /// so both survive a relaunch. A fresh install lists only `LookoutServer.defaultURL`.
 ///
 /// The one place the list is stored. Widgets (the second release) will read it, so it must move
-/// into an App Group container, which an app and its widget extension both read. That move is a
-/// change to `init` only; nothing else reads these defaults:
+/// into an App Group container, which an app and its widget extension both read. In Swift that move
+/// changes `init` only, because nothing else reads these defaults. The whole move:
 /// 1. Pick the App Group id (`group.` plus the confirmed bundle id).
 /// 2. Add the `com.apple.security.application-groups` entitlement with that id to the app and the
 ///    widget targets in `project.yml`.
@@ -13,8 +13,11 @@ import Foundation
 ///    ID stays out of the repo (CONTRIBUTING, "Run on your iPhone").
 /// 4. Pass `UserDefaults(suiteName: <group id>)` here, and copy the standard defaults' list over
 ///    once.
-/// The first release builds unsigned for the simulator, where no entitlement applies, so the list
-/// stays in the app's standard defaults until then.
+/// 5. In `PrivacyInfo.xcprivacy`, add reason `1C8F.1` (defaults shared within an App Group) and
+///    keep `CA92.1` for the standard defaults. Give the widget target a manifest too, and change
+///    the reasons `BundleDeclarationsTests` expects: its tests pass on the old manifest until then.
+/// Until then the list stays in the app's standard defaults. The test gate and CI build unsigned,
+/// so those builds carry no entitlement.
 struct ServerListStore {
   private let defaults: UserDefaults
 

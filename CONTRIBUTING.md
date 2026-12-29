@@ -86,8 +86,9 @@ The server list is kept by `ServerListStore` alone (`Lookout/App/ServerListStore
 2. **The entitlement**: `com.apple.security.application-groups` with that id, on the app and the widget targets in `project.yml`.
 3. **Matt's team**: both targets signed with a team that can register the App Group. The team ID stays out of the repo, as below.
 4. `ServerListStore.init` passes `UserDefaults(suiteName: <group id>)` and copies the standard defaults' list over once.
+5. **The privacy manifest**: `PrivacyInfo.xcprivacy` declares `CA92.1`, defaults that only the app itself reads. Add [`1C8F.1`](https://developer.apple.com/documentation/bundleresources/app-privacy-configuration/nsprivacyaccessedapitypes/nsprivacyaccessedapitype), defaults shared within an App Group, and keep `CA92.1` for the app's standard defaults. Give the widget target a manifest too, and change the reasons `BundleDeclarationsTests` expects. Its tests pass on the old manifest until you do.
 
-The first release builds unsigned for the simulator (`CODE_SIGNING_ALLOWED=NO`), so no entitlement is embedded: `FileManager.containerURL(forSecurityApplicationGroupIdentifier:)` returns nil there, and a `UserDefaults` suite named for a group lands in the app's own container, where a widget could not read it.
+Until then the list stays in the standard defaults. The test gate and CI build unsigned (`CODE_SIGNING_ALLOWED=NO`), so those builds carry no entitlement: `FileManager.containerURL(forSecurityApplicationGroupIdentifier:)` returns nil there, and a `UserDefaults` suite named for a group lands in the app's own container, where a widget could not read it.
 
 ### Run on your iPhone with a personal team
 
