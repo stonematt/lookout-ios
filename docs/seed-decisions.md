@@ -26,7 +26,7 @@ A native iOS app for Lookout: one universal app for iPhone and iPad, with Home S
 
 ## What stays in the Lookout repo
 
-- The snapshot contract. Lookout readers accept schema versions N and N−1 (Lookout ADR-0008). An installed app updates slower than the site, so that rule needs a new ADR there before the app ships.
+- The snapshot contract. Lookout readers accept schema versions N and N−1 (Lookout ADR-0008). An installed app updates slower than the site, so that rule needs a new ADR there before the App Store listing (2026-12-28: TestFlight does not wait on it).
 - The push sender for the third release: the refresh run sends APNs pushes, and device tokens are stored somewhere. This is the first per-device state Lookout keeps; it needs its own ADR there.
 - The design system (`design-system/`, `DESIGN.md`). The app icon and iOS additions land there; this repo consumes `tokens.json`.
 - The privacy policy page, served from lookout.stonecover.com.
@@ -40,7 +40,7 @@ A native iOS app for Lookout: one universal app for iPhone and iPad, with Home S
 
 ## Blocked on Matt
 
-- Apple Developer enrollment as the LLC. Needed for a real device, TestFlight and push. Simulator work does not wait on it.
+- Apple Developer enrollment as the LLC. Needed for TestFlight and push. Simulator work and an install on Matt's own phone with a personal team do not wait on it.
 
 ## Read in the Lookout repo first
 
