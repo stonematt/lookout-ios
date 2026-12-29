@@ -127,6 +127,21 @@ final class AccessibilityAuditTests: XCTestCase {
     }
   }
 
+  /// Temporary, for #37: does this runner's Xcode give the audit the test's time allowance? The
+  /// app stops for 20 seconds in the middle of an audit, past the 15 second default.
+  func testAuditOutlastsAStall() throws {
+    let app = launch(size: Self.textSizes[0])
+    XCTAssertTrue(nowTemperature(app).waitForExistence(timeout: Self.longestWait))
+    let pid = try XCTUnwrap(
+      app.debugDescription.firstMatch(of: /pid: (\d+)/).flatMap { pid_t($0.1) })
+    waitUntilSettled(app, size: Self.textSizes[0])
+    DispatchQueue.global().asyncAfter(deadline: .now() + 0.3) { kill(pid, SIGSTOP) }
+    DispatchQueue.global().asyncAfter(deadline: .now() + 20.3) { kill(pid, SIGCONT) }
+    let start = Date()
+    defer { print("STALL-37 the audit took \(Date().timeIntervalSince(start)) s") }
+    try app.performAccessibilityAudit()
+  }
+
   func testTemperatureZoom() {
     for size in Self.textSizes {
       let app = launch(["-LookoutTemperatureZoom", "YES"], size: size)
