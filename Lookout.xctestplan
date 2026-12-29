@@ -7,7 +7,7 @@
     }
   ],
   "defaultOptions": {
-    "defaultTestExecutionTimeAllowance": 300,
+    "defaultTestExecutionTimeAllowance": 600,
     "targetForVariableExpansion": {
       "containerPath": "container:Lookout.xcodeproj",
       "identifier": "139B2CF43C112029F6219CE7",

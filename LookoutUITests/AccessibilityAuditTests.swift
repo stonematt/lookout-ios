@@ -69,15 +69,16 @@ final class AccessibilityAuditTests: XCTestCase {
     }
   }
 
-  /// Waits until the screen has stopped changing: two screenshots a second apart, with an answer
-  /// from the app between them, are the same. The audit measures contrast on a screenshot, and on
-  /// a slow simulator the app reports its elements before the screen shows them fully drawn.
+  /// Waits until the screen has stopped changing: two screenshots, with an answer from the app
+  /// and then a second to draw between them, are the same. The audit measures contrast on a
+  /// screenshot, and the app can report its elements before the screen shows them fully drawn.
   private func waitUntilSettled(_ app: XCUIApplication, size: String) {
     let deadline = Date(timeIntervalSinceNow: Self.longestWait)
     var last = XCUIScreen.main.screenshot().pngRepresentation
     while Date() < deadline {
-      Thread.sleep(forTimeInterval: 1)
+      // The app answers first, so a stalled app cannot spend the second meant for drawing.
       _ = app.frame
+      Thread.sleep(forTimeInterval: 1)
       let next = XCUIScreen.main.screenshot().pngRepresentation
       if next == last { return }
       last = next
