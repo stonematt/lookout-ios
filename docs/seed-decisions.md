@@ -1,6 +1,6 @@
 # Seed decisions
 
-Decided by Matt with the Lookout product lead on 2026-12-09; decisions 5 and 8 updated on 2026-12-11. These are the starting point for this repo. Turn each into a glossary term, an ADR or a spec as the work reaches it; until then this file is the record.
+Decided by Matt with the Lookout product lead on 2026-12-09; decisions 5 and 8 updated on 2026-12-11; decision 9 added on 2026-12-28. These are the starting point for this repo. Turn each into a glossary term, an ADR or a spec as the work reaches it; until then this file is the record.
 
 Recorded so far: decision 1 is ADR-0001, 2 is ADR-0003, 3 is ADR-0002 and 4 is ADR-0004 (in `docs/adr/`). The app's terms are in `GLOSSARY.md`.
 
