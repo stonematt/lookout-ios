@@ -10,7 +10,7 @@ xcodegen generate                     # after a pull, and after any change to pr
 open Lookout.xcodeproj
 ```
 
-The app targets iOS 18 on iPhone. Its placeholder bundle id (`APP_BUNDLE_ID`) and Home Screen name (`INFOPLIST_KEY_CFBundleDisplayName`) are each set once, in `project.yml`.
+The app targets iOS 18 on iPhone. Its bundle id (`APP_BUNDLE_ID`) and Home Screen name (`INFOPLIST_KEY_CFBundleDisplayName`) are each set once, in `project.yml`.
 
 ### Layout
 

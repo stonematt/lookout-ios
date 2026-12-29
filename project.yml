@@ -8,7 +8,7 @@ options:
 settings:
   base:
     SWIFT_VERSION: "6.0"
-    # Placeholder until Matt confirms it (seed decisions, "Open"). Set only here.
+    # Confirmed (seed decisions, 9). Apple locks it after the first upload. Set only here.
     APP_BUNDLE_ID: com.stonecover.lookout
     # Signing: left empty on purpose. Pick your own team in Xcode locally; never commit a team ID.
     DEVELOPMENT_TEAM: ""
@@ -26,7 +26,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID)
-        # The Home Screen name: a placeholder until Matt confirms it (seed decisions, "Open"). Set only here.
+        # The Home Screen name, confirmed (seed decisions, 9). Set only here.
         INFOPLIST_KEY_CFBundleDisplayName: Lookout
         PRODUCT_NAME: Lookout
         # 1 = iPhone. The first release is iPhone only (PRODUCT.md); the iPad layout is the second.

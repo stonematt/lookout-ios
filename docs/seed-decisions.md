@@ -21,7 +21,8 @@ A native iOS app for Lookout: one universal app for iPhone and iPad, with Home S
    - **First, iPhone only:** the Overview (hero and rain tile; the mosaic waits), one tile zoom (temperature, with its windows), station switching, and a list of visited Lookout servers in Settings. Handles a stale or offline snapshot and large Dynamic Type. Needs no change to the Lookout backend beyond the endpoint work on lookout#802.
    - **Second:** the iPad layout and widgets that refresh by fetching the snapshot on the system schedule.
    - **Third:** a Live Activity for an ongoing Rain Event (rate, total, duration), and widgets that update within a minute. Needs a push sender in the Lookout repo.
-9. **Secrets stay out of the repo.** The APNs key and the App Store Connect API key live with Matt's other credentials.
+9. **Names and bundle identifier** (2026-12-28). The bundle identifier is `com.stonecover.lookout`; Apple locks it after the first upload. The Home Screen name is "Lookout". The working App Store name is "Lookout Weather Station", to confirm when the app record is created. Ambient Weather is another company's brand, so it stays out of the name.
+10. **Secrets stay out of the repo.** The APNs key and the App Store Connect API key live with Matt's other credentials.
 
 ## What stays in the Lookout repo
 
@@ -32,7 +33,6 @@ A native iOS app for Lookout: one universal app for iPhone and iPad, with Home S
 
 ## Open
 
-- The app's name on the Home Screen and the bundle identifier.
 - Minimum iOS version.
 - Whether the Scriptable widget (Lookout issue 409) retires when the app's widgets ship.
 - How each first-release tile maps to Swift Charts.
