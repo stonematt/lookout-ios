@@ -159,7 +159,7 @@ The text to paste is in [docs/testflight.md](docs/testflight.md).
 3. If a build is not in the group, click Add Builds and choose it.
 4. Install the TestFlight app on your phone, open the invitation email there and tap View in TestFlight. Tap Accept, then Install. ([Apple: TestFlight](https://testflight.apple.com/))
 
-**Friends (external testing).** Start when everything in the "Friends join" row above is done. Apple requires the internal group to exist first. ([Apple: invite external testers](https://developer.apple.com/help/app-store-connect/test-a-beta-version/invite-external-testers))
+**Friends (external testing).** Start when everything in the "Friends join" row above is done, except Apple's beta review: step 3 asks for that. Apple requires the internal group to exist first. ([Apple: invite external testers](https://developer.apple.com/help/app-store-connect/test-a-beta-version/invite-external-testers))
 
 1. In the TestFlight tab, under Additional, click [Test Information](https://developer.apple.com/help/app-store-connect/test-a-beta-version/provide-test-information). Paste the beta description, enter `lookout@stonecover.com` as the Feedback Email, fill in your contact information, and paste the review notes. **Not checked:** the labels of the contact, sign-in and review notes fields, and whether there is a privacy policy field. If there is one, enter `https://lookout.stonecover.com/privacy`.
 2. Click the add button (+) next to External Testing, name the group and click Create.
