@@ -47,31 +47,37 @@ final class AccessibilityAuditTests: XCTestCase {
   /// Every other issue fails the test in words that name the element, the kind of issue and the
   /// text size, which the audit's own failure ("Contrast failed") does not.
   private func audit(_ app: XCUIApplication, size: String, systemColours: Bool = false) {
-    waitUntilSettled(app, size: size)
-    do {
-      try app.performAccessibilityAudit { issue in
-        if systemColours, issue.auditType == .contrast { return true }
-        // Read now, not before the audit: a sheet may still be moving when the audit starts.
-        if let element = issue.element, element.elementType == .button,
-          app.navigationBars.buttons.allElementsBoundByIndex.contains(where: {
-            $0.frame == element.frame
-          })
-        {
+    // Contrast goes first, alone. The Dynamic Type checks step the app through every text size
+    // and back while they run, and contrast is measured on a screenshot: in one audit, a stall can
+    // set a text's frame at one size against pixels drawn at another. Together the two cover all.
+    for types in [.contrast, XCUIAccessibilityAuditType.all.subtracting(.contrast)] {
+      waitUntilSettled(app, size: size)
+      do {
+        try app.performAccessibilityAudit(for: types) { issue in
+          if systemColours, issue.auditType == .contrast { return true }
+          // Read now, not before the audit: a sheet may still be moving when the audit starts.
+          if let element = issue.element, element.elementType == .button,
+            app.navigationBars.buttons.allElementsBoundByIndex.contains(where: {
+              $0.frame == element.frame
+            })
+          {
+            return true
+          }
+          let element = issue.element.map { "\($0)" } ?? "no element"
+          XCTFail(
+            "\(issue.compactDescription): \(element), at \(size). \(issue.detailedDescription)")
+          // Handled: the line above is its failure.
           return true
         }
-        let element = issue.element.map { "\($0)" } ?? "no element"
-        XCTFail("\(issue.compactDescription): \(element), at \(size). \(issue.detailedDescription)")
-        // Handled: the line above is its failure.
-        return true
+      } catch {
+        XCTFail("The audit did not finish, at \(size): \(error.localizedDescription)")
       }
-    } catch {
-      XCTFail("The audit did not finish, at \(size): \(error.localizedDescription)")
     }
   }
 
   /// Waits until the screen has stopped changing: two screenshots, with an answer from the app
-  /// and then a second to draw between them, are the same. The audit measures contrast on a
-  /// screenshot, and the app can report its elements before the screen shows them fully drawn.
+  /// and then a second to draw between them, are the same. The app can report its elements
+  /// before the screen shows them fully drawn.
   private func waitUntilSettled(_ app: XCUIApplication, size: String) {
     let deadline = Date(timeIntervalSinceNow: Self.longestWait)
     var last = XCUIScreen.main.screenshot().pngRepresentation
