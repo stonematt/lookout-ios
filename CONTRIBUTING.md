@@ -20,6 +20,7 @@ The app targets iOS 18 on iPhone. Its bundle id (`APP_BUNDLE_ID`) and Home Scree
 - `Lookout/Views/`: views that draw decoded values. `Lookout/Display/Format.swift` formats them; `Lookout/Display/StationTime.swift` turns snapshot timestamps into dates and station-local times, and holds the one rule for a time zone the device does not know (the time shows as missing); `Lookout/Display/DataAge.swift` words the age of the newest reading and holds the stale limit. `Lookout/Display/Spoken.swift` words the same values for VoiceOver. `Lookout/Display/AppVersion.swift` reads the version and build number from the app bundle for Settings.
 - `Lookout/Design/`: `Tokens` (from `Resources/tokens.json`) and `Lexend`.
 - `Lookout/Resources/PrivacyInfo.xcprivacy`: the privacy manifest. `BundleDeclarationsTests` checks it in the built app, with the encryption declaration and the Lexend license.
+- `Lookout/Resources/Assets.xcassets`: the app icon, a checked-in copy of `design-system/assets/app-icon-1024.png` in Lookout. A change to the icon starts in Lookout; copy the new file here unchanged, and name the Lookout commit in the commit message.
 - `LookoutTests/Fixtures/`: the checked-in copies of Lookout's documents (below).
 - `LookoutUITests/`: Xcode's accessibility audit over the Overview (stale, offline and could not refresh), the temperature zoom and Settings, launched on the live snapshot copies. It runs with the unit tests, in CI too.
 
@@ -110,7 +111,7 @@ What each part waits on:
 
 | Part | Waits on |
 | --- | --- |
-| First upload | the app icon (#33), Apple's approval of the LLC's enrollment, the signing team, the app record |
+| First upload | Apple's approval of the LLC's enrollment, the signing team, the app record |
 | Friends join | your own week of use with no serious problem, the privacy policy page (stonematt/lookout#807) and its link in Settings, the `lookout@stonecover.com` mailbox, Apple's beta review |
 
 #### Version and build number
