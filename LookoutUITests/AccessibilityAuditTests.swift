@@ -152,6 +152,31 @@ final class AccessibilityAuditTests: XCTestCase {
     }
   }
 
+  /// Temporary, for #37: on this runner, does a stall during an audit give a false contrast issue
+  /// when every type is audited together, and when contrast is audited alone?
+  func testAContrastUnderStalls() throws {
+    let size = Self.textSizes[0]
+    for round in 1...4 {
+      for (name, types) in [("all", XCUIAccessibilityAuditType.all), ("contrast", .contrast)] {
+        let app = launch(size: size)
+        waitUntilSettled(app, size: size)
+        let pid = try XCTUnwrap(
+          app.debugDescription.firstMatch(of: /pid: (\d+)/).flatMap { pid_t($0.1) })
+        DispatchQueue.global().asyncAfter(deadline: .now() + 0.3) { kill(pid, SIGSTOP) }
+        DispatchQueue.global().asyncAfter(deadline: .now() + 8.3) { kill(pid, SIGCONT) }
+        var found: [String] = []
+        let start = Date()
+        try app.performAccessibilityAudit(for: types) { issue in
+          found.append("\(issue.compactDescription) \(issue.element.map { "\($0)" } ?? "-")")
+          return true
+        }
+        let took = Date().timeIntervalSince(start)
+        print("STALL-37 round \(round) \(name) took \(took) s: \(found)")
+        Thread.sleep(forTimeInterval: max(0, 9 - took))
+      }
+    }
+  }
+
   func testTemperatureZoom() {
     for size in Self.textSizes {
       let app = launch(["-LookoutTemperatureZoom", "YES"], size: size)
