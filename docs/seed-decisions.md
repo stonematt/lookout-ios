@@ -1,6 +1,6 @@
 # Seed decisions
 
-Decided by Matt with the Lookout product lead on 2026-12-09; decisions 5 and 8 updated on 2026-12-11. These are the starting point for this repo. Turn each into a glossary term, an ADR or a spec as the work reaches it; until then this file is the record.
+Decided by Matt with the Lookout product lead on 2026-12-09; decisions 5 and 8 updated on 2026-12-11; decision 9 added on 2026-12-28. These are the starting point for this repo. Turn each into a glossary term, an ADR or a spec as the work reaches it; until then this file is the record.
 
 Recorded so far: decision 1 is ADR-0001, 2 is ADR-0003, 3 is ADR-0002 and 4 is ADR-0004 (in `docs/adr/`). The app's terms are in `GLOSSARY.md`.
 
@@ -21,18 +21,18 @@ A native iOS app for Lookout: one universal app for iPhone and iPad, with Home S
    - **First, iPhone only:** the Overview (hero and rain tile; the mosaic waits), one tile zoom (temperature, with its windows), station switching, and a list of visited Lookout servers in Settings. Handles a stale or offline snapshot and large Dynamic Type. Needs no change to the Lookout backend beyond the endpoint work on lookout#802.
    - **Second:** the iPad layout and widgets that refresh by fetching the snapshot on the system schedule.
    - **Third:** a Live Activity for an ongoing Rain Event (rate, total, duration), and widgets that update within a minute. Needs a push sender in the Lookout repo.
-9. **Secrets stay out of the repo.** The APNs key and the App Store Connect API key live with Matt's other credentials.
+9. **Names and bundle identifier** (2026-12-28). The bundle identifier is `com.stonecover.lookout`; Apple locks it after the first upload. The Home Screen name is "Lookout". The working App Store name is "Lookout Weather Station", to confirm when the app record is created. Ambient Weather is another company's brand, so it stays out of the name.
+10. **Secrets stay out of the repo.** The APNs key and the App Store Connect API key live with Matt's other credentials.
 
 ## What stays in the Lookout repo
 
-- The snapshot contract. Lookout readers accept schema versions N and N−1 (Lookout ADR-0008). An installed app updates slower than the site, so that rule needs a new ADR there before the app ships.
+- The snapshot contract. Lookout readers accept schema versions N and N−1 (Lookout ADR-0008). An installed app updates slower than the site, so that rule needs a new ADR there before the App Store listing (2026-12-28: TestFlight does not wait on it).
 - The push sender for the third release: the refresh run sends APNs pushes, and device tokens are stored somewhere. This is the first per-device state Lookout keeps; it needs its own ADR there.
 - The design system (`design-system/`, `DESIGN.md`). The app icon and iOS additions land there; this repo consumes `tokens.json`.
 - The privacy policy page, served from lookout.stonecover.com.
 
 ## Open
 
-- The app's name on the Home Screen and the bundle identifier.
 - Minimum iOS version.
 - Whether the Scriptable widget (Lookout issue 409) retires when the app's widgets ship.
 - How each first-release tile maps to Swift Charts.
@@ -40,7 +40,7 @@ A native iOS app for Lookout: one universal app for iPhone and iPad, with Home S
 
 ## Blocked on Matt
 
-- Apple Developer enrollment as the LLC. Needed for a real device, TestFlight and push. Simulator work does not wait on it.
+- Apple Developer enrollment as the LLC. Needed for TestFlight and push. Simulator work and an install on Matt's own phone with a personal team do not wait on it.
 
 ## Read in the Lookout repo first
 

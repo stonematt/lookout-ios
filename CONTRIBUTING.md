@@ -10,7 +10,7 @@ xcodegen generate                     # after a pull, and after any change to pr
 open Lookout.xcodeproj
 ```
 
-The app targets iOS 18 on iPhone. Its placeholder bundle id (`APP_BUNDLE_ID`) and Home Screen name (`INFOPLIST_KEY_CFBundleDisplayName`) are each set once, in `project.yml`.
+The app targets iOS 18 on iPhone. Its bundle id (`APP_BUNDLE_ID`) and Home Screen name (`INFOPLIST_KEY_CFBundleDisplayName`) are each set once, in `project.yml`.
 
 ### Layout
 
@@ -93,7 +93,7 @@ The first release builds unsigned for the simulator (`CODE_SIGNING_ALLOWED=NO`),
 A free personal Apple team can install a local build on your own phone. It expires after 7 days; reinstall to renew. Nothing here is committed: the team ID stays in your local project.
 
 1. Xcode > Settings > Accounts: sign in with your Apple Account. It adds a "Personal Team".
-2. `xcodegen generate`, open `Lookout.xcodeproj`, select the Lookout target > Signing & Capabilities, and pick your Personal Team. If Xcode says the bundle id is taken, change `APP_BUNDLE_ID` in `project.yml` locally (for example add your initials) and do not commit it.
+2. In `project.yml`, change `APP_BUNDLE_ID` to a temporary one (for example add your initials). Do this even if Xcode accepts the real one, which is kept for the LLC's team, and do not commit the change. Then run `xcodegen generate`, open `Lookout.xcodeproj`, select the Lookout target > Signing & Capabilities, and pick your Personal Team.
 3. Connect the iPhone by cable, unlock it, and tap Trust. Turn on Developer Mode (Settings > Privacy & Security > Developer Mode; the phone restarts). The phone appears in Xcode's run destination menu.
 4. Choose the phone as the destination and Run (Cmd-R).
 5. On first launch the phone refuses an untrusted developer: Settings > General > VPN & Device Management, choose your Apple Account, and trust it. Run again.

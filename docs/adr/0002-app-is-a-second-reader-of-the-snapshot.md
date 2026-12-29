@@ -23,12 +23,12 @@ Lookout's glossary defines each one. The snapshot contract (`lookout/snapshot/mo
 
 ## Open: the version window
 
-The site accepts `schema_version` N and N−1, and a schema bump ships in two releases (Lookout ADR-0008). That rule assumes a reader that redeploys within minutes. An installed app can stay on an old version for weeks, and App Review delays every fix. Before the app ships, Lookout needs:
+The site accepts `schema_version` N and N−1, and a schema bump ships in two releases (Lookout ADR-0008). That rule assumes a reader that redeploys within minutes. An installed app can stay on an old version for weeks, and App Review delays every fix. Before the App Store listing, Lookout needs:
 
 - client-facing paths under `/api/v1/…` for these documents (Lookout ADR-0007 says the first API for the iOS app starts at v1; none exists for the snapshot yet), and
 - a Lookout ADR on how long an old schema version stays readable for the app (seed decisions, "What stays in the Lookout repo").
 
-Tracked in stonematt/lookout#802. Until then, the app reads the site's current paths in development and accepts the same versions the site accepts.
+Tracked in stonematt/lookout#802. Until then, the app reads the site's current paths in development and TestFlight and accepts the same versions the site accepts.
 
 ## Consequences
 

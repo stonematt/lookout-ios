@@ -38,7 +38,7 @@ The same as Lookout's: this station's own measured, hyperlocal record since Febr
 - **Second release:** the iPad layout (a tile zoom opens as a sheet), and widgets in three views: rain_event, dry_spell and temperature_ranges. Each widget is set to a server and a station.
 - **Third release:** a Live Activity for an ongoing rain event, and widgets that update within a minute.
 - Measured data only, no forecast. Imperial units. Station-local time. A gap in the record stays visible. These are Lookout's rules (Lookout `PRODUCT.md`).
-- **Open:** the Home Screen name and the minimum iOS version.
+- **Open:** the minimum iOS version.
 
 ## Brand Commitments
 
