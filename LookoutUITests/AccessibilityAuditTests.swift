@@ -69,23 +69,44 @@ final class AccessibilityAuditTests: XCTestCase {
     }
   }
 
-  /// Waits until the screen has stopped changing: two screenshots, with an answer from the app
-  /// and then a second to draw between them, are the same. The audit measures contrast on a
-  /// screenshot, and the app can report its elements before the screen shows them fully drawn.
+  /// Waits until the screen has stopped changing and shows only the app: two screenshots, with an
+  /// answer from the app and then a second to draw between them, are the same, and no system
+  /// notification is up. The audit measures contrast on a screenshot, and the app can report its
+  /// elements before the screen shows them fully drawn. A notification, such as a new simulator's
+  /// "Ready for Apple Intelligence", covers the app and shades the text below it.
   private func waitUntilSettled(_ app: XCUIApplication, size: String) {
+    let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
     let deadline = Date(timeIntervalSinceNow: Self.longestWait)
     var last = XCUIScreen.main.screenshot().pngRepresentation
+    var blocker = "the screen was still changing"
     while Date() < deadline {
       // The app answers first, so a stalled app cannot spend the second meant for drawing.
-      let answered = (try? app.snapshot()) != nil
+      let appAnswered = (try? app.snapshot()) != nil
+      let systemScreen = try? system.snapshot()
       Thread.sleep(forTimeInterval: 1)
       let next = XCUIScreen.main.screenshot().pngRepresentation
-      if answered, next == last { return }
+      if !appAnswered {
+        blocker = "the app did not answer"
+      } else if let systemScreen {
+        if let notification = Self.notification(in: systemScreen) {
+          blocker = "a system notification covered the app: \"\(notification)\""
+        } else if next == last {
+          return
+        } else {
+          blocker = "the screen was still changing"
+        }
+      } else {
+        blocker = "the system did not say whether a notification was up"
+      }
       last = next
     }
-    XCTFail(
-      "The screen was still changing, or the app did not answer, for \(Self.longestWait) seconds, "
-        + "at \(size)")
+    XCTFail("The screen did not settle in \(Self.longestWait) seconds, at \(size): \(blocker)")
+  }
+
+  /// The words of the system notification on screen, if one is up.
+  private static func notification(in snapshot: any XCUIElementSnapshot) -> String? {
+    if snapshot.identifier == "NotificationShortLookView" { return snapshot.label }
+    return snapshot.children.lazy.compactMap(notification(in:)).first
   }
 
   /// Waits until the app shows an element that matches. It reads `snapshot()`, not
