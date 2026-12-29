@@ -100,6 +100,73 @@ A free personal Apple team can install a local build on your own phone. It expir
 
 Each `xcodegen generate` resets the team to empty, so pick it again after one.
 
+### Upload a build to TestFlight
+
+These steps go from a clean checkout of `dev` to a build in TestFlight. Every upload is by hand, from Xcode. Steps in Apple's tools were checked against Apple's pages on 2026-12-28; the link is on the step or in the line above its list. **Not checked** marks a step or label that Apple's public pages did not confirm: trust the screen over this text, and correct it here.
+
+What each part waits on:
+
+| Part | Waits on |
+| --- | --- |
+| First upload | the app icon (#33), Apple's approval of the LLC's enrollment, the signing team, the app record |
+| Friends join | your own week of use with no serious problem, the privacy policy page (stonematt/lookout#807) and its link in Settings, the `lookout@stonecover.com` mailbox, Apple's beta review |
+
+#### Version and build number
+
+Both are set only in `project.yml`, on the Lookout target. Do not change them in Xcode: the next generate overwrites it.
+
+- `MARKETING_VERSION` is the version. TestFlight starts at 0.1.0, and 1.0 is kept for the App Store.
+- `CURRENT_PROJECT_VERSION` is the build number. It goes up by one on each upload and never goes back. The first upload uses the 1 that is there. Apple needs a [new, higher number for each build of a version](https://developer.apple.com/library/archive/technotes/tn2420/_index.html) (an archived page).
+
+#### First time only
+
+Do these once, after Apple approves the enrollment.
+
+1. **Accept the agreement.** The Account Holder signs the latest agreement in the Business section of App Store Connect. You [cannot add an app before that](https://developer.apple.com/help/app-store-connect/create-an-app-record/add-a-new-app).
+2. **Register the bundle identifier.** In [Certificates, Identifiers & Profiles](https://developer.apple.com/account/resources/identifiers/list), click Identifiers, then the add button (+). Select App IDs and click Continue, then Continue again. Type a description, select Explicit App ID, and enter `com.stonecover.lookout`. Select no extra capabilities. Click Continue, then Register. ([Apple: register an App ID](https://developer.apple.com/help/account/identifiers/register-an-app-id))
+3. **Create the app record.** In App Store Connect, open Apps, click the add button (+) and choose New App. Fill in the dialog and click Create. ([Apple: add a new app](https://developer.apple.com/help/app-store-connect/create-an-app-record/add-a-new-app); [field rules](https://developer.apple.com/help/app-store-connect/reference/app-information/app-and-compliance-information))
+   - Platform: iOS.
+   - Name: `Lookout Weather Station`, the working store name. You can edit it until you submit the app to App Review. **Not checked:** whether the name is free. If it is taken, choose another and update decision 9 in `docs/seed-decisions.md`.
+   - Primary language: English (U.S.).
+   - Bundle ID: `com.stonecover.lookout`. It must match `project.yml`, and it [cannot change after the first upload](https://developer.apple.com/documentation/xcode/preparing-your-app-for-distribution).
+   - SKU: an ID that customers never see, for example `lookout-ios`. It cannot change later.
+   - User Access: Full Access.
+   - **Not checked:** the exact labels of the name, language, bundle ID and SKU fields.
+4. **Add your Apple Account to Xcode.** Xcode > Settings > Accounts, with the account that belongs to the LLC's team. **Not checked:** the name of that settings pane.
+
+#### Each upload
+
+1. **Generate the project.** Run `xcodegen generate`, then open `Lookout.xcodeproj`. Generating clears the signing team every time.
+2. **Pick the signing team.** Select the Lookout target > Signing & Capabilities, expand Signing, and choose the LLC's team from the Team menu, not your Personal Team. Check that the Bundle Identifier is `com.stonecover.lookout`. The team ID is never committed: leave `DEVELOPMENT_TEAM` empty in `project.yml`. ([Apple: assign a team](https://developer.apple.com/documentation/xcode/preparing-your-app-for-distribution))
+3. **Raise the build number.** Skip this on the first upload. After that, add one to `CURRENT_PROJECT_VERSION` in `project.yml`, then repeat steps 1 and 2, because the new number reaches Xcode only through a generate. To do them once, make this edit before step 1. Merge the change into `dev` like any other.
+4. **Archive.** Choose Any iOS Device in the run destination menu, not a simulator, then Product > Archive. The archive opens in the Organizer. ([Apple: create an archive](https://developer.apple.com/documentation/xcode/creating-an-archive-of-your-app); the destination's name is from Xcode 27.3)
+5. **Upload.** In the Organizer, select the archive and click Distribute App. Choose App Store Connect and click Distribute. Do not choose TestFlight Internal Only: [that build can never go to friends](https://developer.apple.com/help/app-store-connect/test-a-beta-version/add-internal-testers). ([Apple: distribute your app](https://developer.apple.com/documentation/xcode/distributing-your-app-for-beta-testing-and-releases))
+   - Apple [emails you when the build is processed](https://developer.apple.com/help/app-store-connect/manage-builds/upload-builds).
+   - Compare the build number in App Store Connect with `project.yml`. Xcode [can change it during an upload](https://developer.apple.com/documentation/xcode/preparing-your-app-for-distribution). If they differ, put the uploaded number in `project.yml`, so the next one goes up from there.
+   - App Store Connect should not ask about encryption, because the project [declares that it uses no non-exempt encryption](https://developer.apple.com/documentation/security/complying-with-encryption-export-regulations). If the build shows [Missing Compliance](https://developer.apple.com/help/app-store-connect/reference/app-uploads/app-build-statuses), the declaration did not reach the build: fix that in `project.yml`. **Not checked:** that a TestFlight upload skips the question.
+6. **Assign testers.** Yourself first, then friends, as below.
+
+A build expires [90 days after you upload it](https://testflight.apple.com/), and then it no longer opens. Upload a new one before that, even if nothing changed.
+
+#### Testers
+
+The text to paste is in [docs/testflight.md](docs/testflight.md).
+
+**You (internal testing).** Internal testers are [users on the LLC's App Store Connect account](https://developer.apple.com/help/app-store-connect/test-a-beta-version/add-internal-testers), up to 100.
+
+1. In Apps, select the app and open the TestFlight tab. Click the add button (+) next to Internal Testing and name the group. Select "Enable automatic distribution", so each upload reaches you with no further step, and click Create.
+2. In the group, click Invite Testers, select yourself and click Add.
+3. If a build is not in the group, click Add Builds and choose it.
+4. Install the TestFlight app on your phone, open the invitation email there and tap View in TestFlight. Tap Accept, then Install. ([Apple: TestFlight](https://testflight.apple.com/))
+
+**Friends (external testing).** Start when everything in the "Friends join" row above is done, except Apple's beta review: step 3 asks for that. Apple requires the internal group to exist first. ([Apple: invite external testers](https://developer.apple.com/help/app-store-connect/test-a-beta-version/invite-external-testers))
+
+1. In the TestFlight tab, under Additional, click [Test Information](https://developer.apple.com/help/app-store-connect/test-a-beta-version/provide-test-information). Paste the beta description, enter `lookout@stonecover.com` as the Feedback Email, fill in your contact information, and paste the review notes. **Not checked:** the labels of the contact, sign-in and review notes fields, and whether there is a privacy policy field. If there is one, enter `https://lookout.stonecover.com/privacy`.
+2. Click the add button (+) next to External Testing, name the group and click Create.
+3. In the group, click Add Builds, select the build and click Add. Paste the "What to Test" text and click Submit Review. The first build gets a full review; later builds of the same version might not.
+4. Click the add button (+) next to Testers and add each friend by email address, Kurt first.
+5. For each later build, repeat step 3. The button may say Start Testing when no review is needed.
+
 ## Checks
 
 Three gates, in this order, all green before a PR. CI runs the same three on every PR into `dev`.
