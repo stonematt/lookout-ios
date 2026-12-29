@@ -4,8 +4,8 @@ import Foundation
 /// so both survive a relaunch. A fresh install lists only `LookoutServer.defaultURL`.
 ///
 /// The one place the list is stored. Widgets (the second release) will read it, so it must move
-/// into an App Group container, which an app and its widget extension both read. In Swift that move
-/// changes `init` only, because nothing else reads these defaults. The whole move:
+/// into an App Group container, which an app and its widget extension both read. In the app's
+/// Swift, only `init` changes, because nothing else reads these defaults. The whole move:
 /// 1. Pick the App Group id (`group.` plus the confirmed bundle id).
 /// 2. Add the `com.apple.security.application-groups` entitlement with that id to the app and the
 ///    widget targets in `project.yml`.
