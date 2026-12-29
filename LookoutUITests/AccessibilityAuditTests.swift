@@ -77,32 +77,33 @@ final class AccessibilityAuditTests: XCTestCase {
     var last = XCUIScreen.main.screenshot().pngRepresentation
     while Date() < deadline {
       // The app answers first, so a stalled app cannot spend the second meant for drawing.
-      guard (try? app.snapshot()) != nil else { continue }
+      let answered = (try? app.snapshot()) != nil
       Thread.sleep(forTimeInterval: 1)
       let next = XCUIScreen.main.screenshot().pngRepresentation
-      if next == last { return }
+      if answered, next == last { return }
       last = next
     }
-    XCTFail("The screen was still changing after \(Self.longestWait) seconds, at \(size)")
+    XCTFail(
+      "The screen was still changing, or the app did not answer, for \(Self.longestWait) seconds, "
+        + "at \(size)")
   }
 
-  /// Waits until the app shows an element of this type whose label or identifier contains the
-  /// words. It reads `snapshot()`, not `waitForExistence`: while the app is stalled a snapshot
-  /// throws, which is a "not yet", but an element query fails the test after about 30 seconds.
+  /// Waits until the app shows an element that matches. It reads `snapshot()`, not
+  /// `waitForExistence`: while the app is stalled a snapshot throws, which is a "not yet", but an
+  /// element query fails the test after about 30 seconds.
   private func waitFor(
-    _ type: XCUIElement.ElementType, saying words: String, in app: XCUIApplication, size: String
+    _ name: String, in app: XCUIApplication, size: String,
+    where matches: (any XCUIElementSnapshot) -> Bool
   ) {
     func isShown(in snapshot: any XCUIElementSnapshot) -> Bool {
-      snapshot.elementType == type
-        && (snapshot.label.contains(words) || snapshot.identifier.contains(words))
-        || snapshot.children.contains(where: isShown)
+      matches(snapshot) || snapshot.children.contains(where: isShown)
     }
     let deadline = Date(timeIntervalSinceNow: Self.longestWait)
     while Date() < deadline {
       if let snapshot = try? app.snapshot(), isShown(in: snapshot) { return }
       Thread.sleep(forTimeInterval: 0.5)
     }
-    XCTFail("Nothing on screen said \"\(words)\" after \(Self.longestWait) seconds, at \(size)")
+    XCTFail("The app did not show \(name) in \(Self.longestWait) seconds, at \(size)")
   }
 
   /// The Overview: the stale live line (the copies are days old), the now tile and the rain tile.
@@ -110,7 +111,9 @@ final class AccessibilityAuditTests: XCTestCase {
     for size in Self.textSizes {
       let app = launch(size: size)
       // The now tile's temperature, drawn once the snapshot has loaded.
-      waitFor(.button, saying: "Temperature", in: app, size: size)
+      waitFor("the temperature", in: app, size: size) {
+        $0.elementType == .button && $0.label.hasPrefix("Temperature")
+      }
       audit(app, size: size)
     }
   }
@@ -120,7 +123,9 @@ final class AccessibilityAuditTests: XCTestCase {
     for size in Self.textSizes {
       launch(size: size).terminate()
       let app = launch(["-LookoutOffline"], size: size, fixtures: false)
-      waitFor(.staticText, saying: "Offline.", in: app, size: size)
+      waitFor("the offline note", in: app, size: size) {
+        $0.elementType == .staticText && $0.label.contains("Offline.")
+      }
       audit(app, size: size)
     }
   }
@@ -133,7 +138,9 @@ final class AccessibilityAuditTests: XCTestCase {
       let app = launch(["-LookoutServerError"], size: size, fixtures: false)
       // The saved snapshot's age shows as for stale, and the note says it could not refresh.
       for words in ["Stale", "Could not refresh"] {
-        waitFor(.staticText, saying: words, in: app, size: size)
+        waitFor("\"\(words)\"", in: app, size: size) {
+          $0.elementType == .staticText && $0.label.contains(words)
+        }
       }
       audit(app, size: size)
     }
@@ -142,7 +149,9 @@ final class AccessibilityAuditTests: XCTestCase {
   func testTemperatureZoom() {
     for size in Self.textSizes {
       let app = launch(["-LookoutTemperatureZoom", "YES"], size: size)
-      waitFor(.navigationBar, saying: "Temperature", in: app, size: size)
+      waitFor("the temperature zoom", in: app, size: size) {
+        $0.elementType == .navigationBar && $0.identifier == "Temperature"
+      }
       audit(app, size: size)
     }
   }
@@ -151,7 +160,9 @@ final class AccessibilityAuditTests: XCTestCase {
   func testSettings() {
     for size in Self.textSizes {
       let app = launch(["-LookoutSettings", "YES"], size: size)
-      waitFor(.navigationBar, saying: "Settings", in: app, size: size)
+      waitFor("Settings", in: app, size: size) {
+        $0.elementType == .navigationBar && $0.identifier == "Settings"
+      }
       audit(app, size: size, systemColours: true)
       let version = app.descendants(matching: .any)
         .matching(NSPredicate(format: "label MATCHES 'Version .+, build .+'")).firstMatch
