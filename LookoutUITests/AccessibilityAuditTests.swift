@@ -157,13 +157,13 @@ final class AccessibilityAuditTests: XCTestCase {
   func testAContrastUnderStalls() throws {
     let size = Self.textSizes[0]
     for round in 1...4 {
-      for (name, types) in [("all", XCUIAccessibilityAuditType.all), ("contrast", .contrast)] {
+      for (name, types) in [("contrast", XCUIAccessibilityAuditType.contrast), ("all", .all)] {
         let app = launch(size: size)
         waitUntilSettled(app, size: size)
         let pid = try XCTUnwrap(
           app.debugDescription.firstMatch(of: /pid: (\d+)/).flatMap { pid_t($0.1) })
-        DispatchQueue.global().asyncAfter(deadline: .now() + 0.3) { kill(pid, SIGSTOP) }
-        DispatchQueue.global().asyncAfter(deadline: .now() + 8.3) { kill(pid, SIGCONT) }
+        DispatchQueue.global().asyncAfter(deadline: .now() + 0.1) { kill(pid, SIGSTOP) }
+        DispatchQueue.global().asyncAfter(deadline: .now() + 8.1) { kill(pid, SIGCONT) }
         var found: [String] = []
         let start = Date()
         try app.performAccessibilityAudit(for: types) { issue in
