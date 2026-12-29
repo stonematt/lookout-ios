@@ -2,7 +2,8 @@ import SwiftUI
 
 /// Settings, a sheet from the gear in the nav bar: the Lookout servers the reader added, with the
 /// open one checked, and a field to add another. Tapping a server opens it; a swipe removes one,
-/// except the open server, so the list always holds one.
+/// except the open server, so the list always holds one. The list ends with the app's version and
+/// build number.
 ///
 /// It is a stock grouped list in system colours, as the prototype board draws it: Settings is
 /// system chrome, not a Lookout surface, so it takes no colour tokens (CONTRIBUTING, "Design").
@@ -41,6 +42,11 @@ struct SettingsView: View {
           Text("Add server")
         } footer: {
           addFooter
+        }
+        Section {
+          LabeledContent("Version", value: AppVersion.installed.text)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(AppVersion.installed.spokenText)
         }
       }
       .navigationTitle("Settings")
