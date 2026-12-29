@@ -43,10 +43,10 @@ final class AccessibilityAuditTests: XCTestCase {
     try app.performAccessibilityAudit { issue in
       if systemColours, issue.auditType == .contrast { return true }
       guard let element = issue.element else { return false }
-      // Read now, over every bar: a sheet has its own, and it may still be moving at the start.
+      // Read now, not before the audit: a sheet may still be moving when the audit starts.
       return element.elementType == .button
-        && app.navigationBars.allElementsBoundByIndex.contains {
-          $0.frame.contains(element.frame)
+        && app.navigationBars.buttons.allElementsBoundByIndex.contains {
+          $0.frame == element.frame
         }
     }
   }
