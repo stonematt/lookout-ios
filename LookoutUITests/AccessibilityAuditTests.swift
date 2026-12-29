@@ -40,11 +40,14 @@ final class AccessibilityAuditTests: XCTestCase {
   /// contrast is the system's. Its grey headers, footers and subtitles and its glass Done button
   /// report as failing or nearly passing, differently on each iOS version.
   private func audit(_ app: XCUIApplication, systemColours: Bool = false) throws {
-    let bar = app.navigationBars.firstMatch.frame
     try app.performAccessibilityAudit { issue in
       if systemColours, issue.auditType == .contrast { return true }
       guard let element = issue.element else { return false }
-      return element.elementType == .button && bar.contains(element.frame)
+      // Read now, over every bar: a sheet has its own, and it may still be moving at the start.
+      return element.elementType == .button
+        && app.navigationBars.allElementsBoundByIndex.contains {
+          $0.frame.contains(element.frame)
+        }
     }
   }
 
@@ -97,11 +100,24 @@ final class AccessibilityAuditTests: XCTestCase {
     }
   }
 
+  /// Settings: the top of the list as it opens, then its end, where the version row is.
   func testSettings() throws {
     for size in Self.textSizes {
       let app = launch(["-LookoutSettings", "YES"], size: size)
       XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 10))
       try audit(app, systemColours: true)
+      let version = app.descendants(matching: .any)
+        .matching(NSPredicate(format: "label MATCHES 'Version .+, build .+'")).firstMatch
+      scrollToEnd(app, reaching: version)
+      XCTAssertTrue(version.isHittable, "No version row at \(size)")
+      try audit(app, systemColours: true)
     }
+  }
+
+  /// Scrolls until the element can be tapped, then once more, so the end of the list is at rest on
+  /// screen. A list builds a row only when it is near the screen, so the element may not exist yet.
+  private func scrollToEnd(_ app: XCUIApplication, reaching element: XCUIElement) {
+    for _ in 0..<8 where !(element.exists && element.isHittable) { app.swipeUp() }
+    app.swipeUp()
   }
 }

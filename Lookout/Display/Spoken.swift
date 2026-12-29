@@ -65,3 +65,10 @@ extension DataAge {
     return hours % 24 == 0 ? days : "\(days) \(Format.plural(hours % 24, "hour"))"
   }
 }
+
+extension AppVersion {
+  /// The version row as VoiceOver says it, whole: `Version 0.1.0, build 1`.
+  var spokenText: String {
+    "Version \(version ?? Format.spokenMissing), build \(build ?? Format.spokenMissing)"
+  }
+}
