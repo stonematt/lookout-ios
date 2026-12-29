@@ -19,10 +19,6 @@ targets:
     platform: iOS
     sources:
       - path: Lookout
-        excludes:
-          - Resources/Fonts/OFL.txt
-      - path: Lookout/Resources/Fonts/OFL.txt
-        buildPhase: none
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID)
@@ -41,6 +37,9 @@ targets:
         # A bundled font must be listed here for iOS to register it at launch.
         UIAppFonts:
           - Lexend-wght.ttf
+        # The app encrypts only through the system's HTTPS, which Apple exempts. Without this key,
+        # App Store Connect asks the export question on every upload.
+        ITSAppUsesNonExemptEncryption: false
         # An empty launch screen dictionary gives a plain launch screen with no storyboard.
         UILaunchScreen: {}
   LookoutTests:
