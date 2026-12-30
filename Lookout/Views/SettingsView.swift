@@ -2,13 +2,16 @@ import SwiftUI
 
 /// Settings, a sheet from the gear in the nav bar: the Lookout servers the reader added, with the
 /// open one checked, and a field to add another. Tapping a server opens it; a swipe removes one,
-/// except the open server, so the list always holds one. The list ends with the app's version and
-/// build number.
+/// except the open server, so the list always holds one. The list ends with a link to the privacy
+/// policy, and the app's version and build number.
 ///
 /// It is a stock grouped list in system colours, as the prototype board draws it: Settings is
 /// system chrome, not a Lookout surface, so it takes no colour tokens (CONTRIBUTING, "Design").
 /// Its error glyph is the system red, as the board's is.
 struct SettingsView: View {
+  /// The app's privacy policy. It covers the app, so it is this page whichever server is open.
+  static let privacyPolicy = URL(string: "https://lookout.stonecover.com/privacy")!
+
   let model: AppModel
 
   @Environment(\.dismiss) private var dismiss
@@ -43,6 +46,15 @@ struct SettingsView: View {
         } footer: {
           addFooter
         }
+        Section {
+          // Opens in the browser: the app has no web view (ADR-0003).
+          Link("Privacy policy", destination: Self.privacyPolicy)
+            // On iOS 26.5 a `Link` in a list has the button trait, not the link one (27.2 has the link).
+            .accessibilityAddTraits(.isLink)
+            .accessibilityRemoveTraits(.isButton)
+        }
+        // Its own section: below the sections above, with both rows in one, the accessibility audit
+        // reports the second row as not scaling with Dynamic Type, though it does scale.
         Section {
           LabeledContent("Version", value: AppVersion.installed.text)
             .accessibilityElement(children: .ignore)
