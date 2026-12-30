@@ -50,8 +50,8 @@ struct SettingsView: View {
           // Opens in the browser: the app has no web view (ADR-0003).
           Link("Privacy policy", destination: Self.privacyPolicy)
         }
-        // Its own section: with both rows in one, the accessibility audit reports the second row as
-        // not scaling with Dynamic Type, whichever row that is, though it does scale.
+        // Its own section: below the sections above, with both rows in one, the accessibility audit
+        // reports the second row as not scaling with Dynamic Type, though it does scale.
         Section {
           LabeledContent("Version", value: AppVersion.installed.text)
             .accessibilityElement(children: .ignore)
