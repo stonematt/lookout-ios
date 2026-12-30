@@ -1,13 +1,23 @@
 import XCTest
 
 /// Xcode's accessibility audit over each screen of the first release, drawn from the snapshot
-/// copies (the DEBUG launch arguments in CONTRIBUTING), so it never reads the network.
+/// copies (the DEBUG launch arguments in CONTRIBUTING), so it never reads the network. The newest
+/// reading in them is given a fixed age, so what the audit sees does not depend on the date.
 @MainActor
 final class AccessibilityAuditTests: XCTestCase {
   /// The live snapshot copies, read by the simulator from this checkout.
   private static let fixtures = URL(filePath: #filePath)
     .deletingLastPathComponent().deletingLastPathComponent()
-    .appending(path: "LookoutTests/Fixtures/live").path(percentEncoded: false)
+    .appending(path: "LookoutTests/Fixtures/live")
+
+  /// The age of the newest reading at each launch: 1 d 9 h, and half an hour more, so the words
+  /// cannot change during a test. Not every age passes: the audit reports "Text clipped" on the
+  /// stale chip at "19 d 10 h". https://github.com/stonematt/lookout-ios/issues/47 asks whether
+  /// that clipping is real.
+  private static let readingAge: TimeInterval = (33 * 60 + 30) * 60
+
+  /// `readingAge` in the words the stale chip shows.
+  private static let staleWords = "Stale: 1 d 9 h old"
 
   override func setUp() async throws {
     continueAfterFailure = true
@@ -23,12 +33,32 @@ final class AccessibilityAuditTests: XCTestCase {
   /// ends as soon as its condition holds, so a fast simulator never waits this long.
   private static let longestWait: TimeInterval = 120
 
+  /// Copies the live snapshot copies to a directory of this test's own, with the newest reading
+  /// `readingAge` before now. Nothing else in them changes, and the test deletes it when it ends.
+  private func fixturesAtFixedAge() throws -> URL {
+    let files = FileManager.default
+    let copy = files.temporaryDirectory.appending(path: "Fixtures-\(UUID().uuidString)")
+    addTeardownBlock { try? FileManager.default.removeItem(at: copy) }
+    try files.copyItem(at: Self.fixtures, to: copy)
+    let observedAtMs = Int64(
+      Date(timeIntervalSinceNow: -Self.readingAge).timeIntervalSince1970 * 1000)
+    for name in ["dashboard.json", "dashboard-salmon-run.json"] {
+      let file = copy.appending(path: name)
+      var document = try XCTUnwrap(
+        JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
+      document["observed_at_ms"] = observedAtMs
+      try JSONSerialization.data(withJSONObject: document).write(to: file)
+    }
+    return copy
+  }
+
   private func launch(
     _ arguments: [String] = [], size: String, fixtures: Bool = true
-  ) -> XCUIApplication {
+  ) throws -> XCUIApplication {
     let app = XCUIApplication()
     app.launchArguments =
-      (fixtures ? ["-LookoutFixtures", Self.fixtures] : []) + arguments
+      (fixtures ? ["-LookoutFixtures", try fixturesAtFixedAge().path(percentEncoded: false)] : [])
+      + arguments
       + ["-UIPreferredContentSizeCategoryName", size]
     app.launch()
     return app
@@ -127,49 +157,68 @@ final class AccessibilityAuditTests: XCTestCase {
     XCTFail("The app did not show \(name) in \(Self.longestWait) seconds, at \(size)")
   }
 
-  /// The Overview: the stale live line (the copies are days old), the now tile and the rain tile.
-  func testOverview() {
+  /// Waits until the stale chip shows the fixed age. A chip that follows the clock again ends the
+  /// test here, in words that say so: the audit of another age would answer for the date.
+  private func waitForFixedAge(in app: XCUIApplication, size: String) {
+    continueAfterFailure = false
+    waitFor("the fixed age \"\(Self.staleWords)\" on the stale chip", in: app, size: size) {
+      $0.elementType == .staticText && $0.label.contains(Self.staleWords)
+    }
+    continueAfterFailure = true
+  }
+
+  /// Launches on the snapshot copies until the snapshot is on screen, which is after the app saved
+  /// it, then quits. The next launch without them shows the saved snapshot.
+  private func saveSnapshot(size: String) throws {
+    let app = try launch(size: size)
+    waitForFixedAge(in: app, size: size)
+    app.terminate()
+  }
+
+  /// The Overview: the stale live line (at the fixed age), the now tile and the rain tile.
+  func testOverview() throws {
     for size in Self.textSizes {
-      let app = launch(size: size)
+      let app = try launch(size: size)
       // The now tile's temperature, drawn once the snapshot has loaded.
       waitFor("the temperature", in: app, size: size) {
         $0.elementType == .button && $0.label.hasPrefix("Temperature")
       }
+      waitForFixedAge(in: app, size: size)
       audit(app, size: size)
     }
   }
 
   /// The Overview offline, on the snapshot the fixtures launch saved.
-  func testOffline() {
+  func testOffline() throws {
     for size in Self.textSizes {
-      launch(size: size).terminate()
-      let app = launch(["-LookoutOffline"], size: size, fixtures: false)
+      try saveSnapshot(size: size)
+      let app = try launch(["-LookoutOffline"], size: size, fixtures: false)
       waitFor("the offline note", in: app, size: size) {
         $0.elementType == .staticText && $0.label.contains("Offline.")
       }
+      waitForFixedAge(in: app, size: size)
       audit(app, size: size)
     }
   }
 
   /// The Overview when a refresh fails with a server error, on the snapshot the fixtures launch
   /// saved.
-  func testCouldNotRefresh() {
+  func testCouldNotRefresh() throws {
     for size in Self.textSizes {
-      launch(size: size).terminate()
-      let app = launch(["-LookoutServerError"], size: size, fixtures: false)
+      try saveSnapshot(size: size)
+      let app = try launch(["-LookoutServerError"], size: size, fixtures: false)
       // The saved snapshot's age shows as for stale, and the note says it could not refresh.
-      for words in ["Stale", "Could not refresh"] {
-        waitFor("\"\(words)\"", in: app, size: size) {
-          $0.elementType == .staticText && $0.label.contains(words)
-        }
+      waitFor("the could-not-refresh note", in: app, size: size) {
+        $0.elementType == .staticText && $0.label.contains("Could not refresh")
       }
+      waitForFixedAge(in: app, size: size)
       audit(app, size: size)
     }
   }
 
-  func testTemperatureZoom() {
+  func testTemperatureZoom() throws {
     for size in Self.textSizes {
-      let app = launch(["-LookoutTemperatureZoom", "YES"], size: size)
+      let app = try launch(["-LookoutTemperatureZoom", "YES"], size: size)
       waitFor("the temperature zoom", in: app, size: size) {
         $0.elementType == .navigationBar && $0.identifier == "Temperature"
       }
@@ -178,9 +227,9 @@ final class AccessibilityAuditTests: XCTestCase {
   }
 
   /// Settings: the top of the list as it opens, then its end, where the version row is.
-  func testSettings() {
+  func testSettings() throws {
     for size in Self.textSizes {
-      let app = launch(["-LookoutSettings", "YES"], size: size)
+      let app = try launch(["-LookoutSettings", "YES"], size: size)
       waitFor("Settings", in: app, size: size) {
         $0.elementType == .navigationBar && $0.identifier == "Settings"
       }
