@@ -100,15 +100,15 @@ final class AccessibilityAuditTests: XCTestCase {
     }
   }
 
-  /// Waits until the screen has stopped changing and shows only the app: the app reports the same
-  /// elements in the same places twice, a second apart, then has a second to draw them, and no
-  /// system notification is up. The audit measures contrast on a screenshot, and the app can report
-  /// its elements before the screen shows them fully drawn. A notification, such as a new
-  /// simulator's "Ready for Apple Intelligence", covers the app and shades the text below it.
+  /// Waits until the app's elements have stopped changing and nothing covers the app. The app
+  /// reports the same elements in the same places twice, a second apart, then has a second to draw
+  /// them, and no system notification is up. The audit measures contrast on a screenshot, and the
+  /// app can report its elements before the screen shows them fully drawn. A notification, such as
+  /// a new simulator's "Ready for Apple Intelligence", covers the app and shades the text below it.
   ///
   /// It compares elements, not screenshots. On a stalled simulator `snapshot()` throws, which is a
-  /// "not yet". A screenshot that times out ends the test there and restarts the runner, and
-  /// `XCTExpectFailure` does not prevent that: the test then passes without its audit (#49).
+  /// "not yet". A screenshot that times out ends the test there and restarts the runner; inside
+  /// `XCTExpectFailure` the test even passes, without its audit (#49).
   private func waitUntilSettled(_ app: XCUIApplication, size: String) {
     let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
     let deadline = Date(timeIntervalSinceNow: Self.longestWait)
@@ -125,8 +125,10 @@ final class AccessibilityAuditTests: XCTestCase {
           blocker = "a system notification covered the app: \"\(notification)\""
         } else if elements == last {
           return
+        } else if last == nil {
+          blocker = "the app had only just answered"
         } else {
-          blocker = "the screen was still changing"
+          blocker = "the app's elements were still changing"
         }
       } else {
         blocker = "the system did not say whether a notification was up"
