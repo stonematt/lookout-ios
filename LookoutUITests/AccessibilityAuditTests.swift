@@ -232,7 +232,8 @@ final class AccessibilityAuditTests: XCTestCase {
     }
   }
 
-  /// Settings: the top of the list as it opens, then its end, where the version row is.
+  /// Settings: the top of the list as it opens, then its end, where the privacy policy link and the
+  /// version row are.
   func testSettings() throws {
     for size in Self.textSizes {
       let app = try launch(["-LookoutSettings", "YES"], size: size)
@@ -244,6 +245,9 @@ final class AccessibilityAuditTests: XCTestCase {
         .matching(NSPredicate(format: "label MATCHES 'Version .+, build .+'")).firstMatch
       scrollToEnd(app, reaching: version)
       XCTAssertTrue(version.isHittable, "No version row at \(size)")
+      // By type: VoiceOver says "Link" for it, which it does not for a button.
+      XCTAssertTrue(
+        app.links["Privacy policy"].isHittable, "No privacy policy link at \(size)")
       audit(app, size: size, systemColours: true)
     }
   }
