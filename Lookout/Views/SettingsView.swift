@@ -49,6 +49,9 @@ struct SettingsView: View {
         Section {
           // Opens in the browser: the app has no web view (ADR-0003).
           Link("Privacy policy", destination: Self.privacyPolicy)
+            // On iOS 26.5 a `Link` in a list has the button trait, not the link one (27.2 has the link).
+            .accessibilityAddTraits(.isLink)
+            .accessibilityRemoveTraits(.isButton)
         }
         // Its own section: below the sections above, with both rows in one, the accessibility audit
         // reports the second row as not scaling with Dynamic Type, though it does scale.
