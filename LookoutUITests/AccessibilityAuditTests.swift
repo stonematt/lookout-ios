@@ -100,28 +100,30 @@ final class AccessibilityAuditTests: XCTestCase {
     }
   }
 
-  /// Waits until the screen has stopped changing and shows only the app: two screenshots, with an
-  /// answer from the app and then a second to draw between them, are the same, and no system
-  /// notification is up. The audit measures contrast on a screenshot, and the app can report its
-  /// elements before the screen shows them fully drawn. A notification, such as a new simulator's
-  /// "Ready for Apple Intelligence", covers the app and shades the text below it.
+  /// Waits until the screen has stopped changing and shows only the app: the app reports the same
+  /// elements in the same places twice, a second apart, then has a second to draw them, and no
+  /// system notification is up. The audit measures contrast on a screenshot, and the app can report
+  /// its elements before the screen shows them fully drawn. A notification, such as a new
+  /// simulator's "Ready for Apple Intelligence", covers the app and shades the text below it.
+  ///
+  /// It compares elements, not screenshots. On a stalled simulator `snapshot()` throws, which is a
+  /// "not yet". A screenshot that times out ends the test there and restarts the runner, and
+  /// `XCTExpectFailure` does not prevent that: the test then passes without its audit (#49).
   private func waitUntilSettled(_ app: XCUIApplication, size: String) {
     let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
     let deadline = Date(timeIntervalSinceNow: Self.longestWait)
-    var last = XCUIScreen.main.screenshot().pngRepresentation
-    var blocker = "the screen was still changing"
+    var last: NSDictionary?
+    var blocker = "the app did not answer"
     while Date() < deadline {
-      // The app answers first, so a stalled app cannot spend the second meant for drawing.
-      let appAnswered = (try? app.snapshot()) != nil
+      let elements = (try? app.snapshot()).map { $0.dictionaryRepresentation as NSDictionary }
       let systemScreen = try? system.snapshot()
       Thread.sleep(forTimeInterval: 1)
-      let next = XCUIScreen.main.screenshot().pngRepresentation
-      if !appAnswered {
+      if elements == nil {
         blocker = "the app did not answer"
       } else if let systemScreen {
         if let notification = Self.notification(in: systemScreen) {
           blocker = "a system notification covered the app: \"\(notification)\""
-        } else if next == last {
+        } else if elements == last {
           return
         } else {
           blocker = "the screen was still changing"
@@ -129,7 +131,7 @@ final class AccessibilityAuditTests: XCTestCase {
       } else {
         blocker = "the system did not say whether a notification was up"
       }
-      last = next
+      last = elements
     }
     XCTFail("The screen did not settle in \(Self.longestWait) seconds, at \(size): \(blocker)")
   }
