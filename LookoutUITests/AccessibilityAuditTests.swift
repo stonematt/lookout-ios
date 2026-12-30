@@ -16,7 +16,8 @@ final class AccessibilityAuditTests: XCTestCase {
   /// that clipping is real.
   private static let readingAge: TimeInterval = (33 * 60 + 30) * 60
 
-  /// `readingAge` in the words the stale chip shows.
+  /// `readingAge` in the words the stale chip shows. A UI test reads the chip's own text, not the
+  /// live line's VoiceOver label ("1 day 9 hours").
   private static let staleWords = "Stale: 1 d 9 h old"
 
   override func setUp() async throws {
