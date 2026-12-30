@@ -13,6 +13,13 @@ struct OverviewView: View {
     _isShowingSettings = State(initialValue: isShowingSettings)
   }
 
+  /// The nav bar's title: the station's name, or the app's until it is known. Never empty: on the
+  /// first launch an empty large title stays collapsed once the name arrives, and iOS then fades
+  /// the live line, which sits right under the nav bar.
+  static func title(for model: AppModel) -> String {
+    model.station.map(StationMenu.name(of:)) ?? model.snapshot?.station.name ?? "Lookout"
+  }
+
   var body: some View {
     NavigationStack {
       ScrollView {
@@ -35,9 +42,7 @@ struct OverviewView: View {
         .padding(.bottom, .token(.s4))
       }
       .background(Color.token(.ground))
-      .navigationTitle(
-        model.station.map(StationMenu.name(of:)) ?? model.snapshot?.station.name ?? ""
-      )
+      .navigationTitle(Self.title(for: model))
       .refreshable { await model.load() }
       .toolbar {
         ToolbarItem(placement: .topBarTrailing) {

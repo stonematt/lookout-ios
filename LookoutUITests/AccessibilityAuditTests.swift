@@ -19,6 +19,10 @@ final class AccessibilityAuditTests: XCTestCase {
     "UICTContentSizeCategoryL", "UICTContentSizeCategoryAccessibilityXXXL",
   ]
 
+  /// How long to wait for a screen, in seconds. A CI runner can stall for tens of seconds; a wait
+  /// ends as soon as its condition holds, so a fast simulator never waits this long.
+  private static let longestWait: TimeInterval = 120
+
   private func launch(
     _ arguments: [String] = [], size: String, fixtures: Bool = true
   ) -> XCUIApplication {
@@ -39,78 +43,153 @@ final class AccessibilityAuditTests: XCTestCase {
   /// in the system's colours (CONTRIBUTING, "Design") and the app picks none of them, so its
   /// contrast is the system's. Its grey headers, footers and subtitles and its glass Done button
   /// report as failing or nearly passing, differently on each iOS version.
-  private func audit(_ app: XCUIApplication, systemColours: Bool = false) throws {
-    try app.performAccessibilityAudit { issue in
-      if systemColours, issue.auditType == .contrast { return true }
-      guard let element = issue.element else { return false }
-      // Read now, not before the audit: a sheet may still be moving when the audit starts.
-      return element.elementType == .button
-        && app.navigationBars.buttons.allElementsBoundByIndex.contains {
-          $0.frame == element.frame
+  ///
+  /// Every other issue fails the test in words that name the element, the kind of issue and the
+  /// text size, which the audit's own failure ("Contrast failed") does not.
+  private func audit(_ app: XCUIApplication, size: String, systemColours: Bool = false) {
+    waitUntilSettled(app, size: size)
+    do {
+      try app.performAccessibilityAudit { issue in
+        if systemColours, issue.auditType == .contrast { return true }
+        // Read now, not before the audit: a sheet may still be moving when the audit starts.
+        if let element = issue.element, element.elementType == .button,
+          app.navigationBars.buttons.allElementsBoundByIndex.contains(where: {
+            $0.frame == element.frame
+          })
+        {
+          return true
         }
+        let element = issue.element.map { "\($0)" } ?? "no element"
+        XCTFail("\(issue.compactDescription): \(element), at \(size). \(issue.detailedDescription)")
+        // Handled: the line above is its failure.
+        return true
+      }
+    } catch {
+      XCTFail("The audit did not finish, at \(size): \(error.localizedDescription)")
     }
   }
 
-  /// The now tile's temperature, drawn once the snapshot has loaded.
-  private func nowTemperature(_ app: XCUIApplication) -> XCUIElement {
-    app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Temperature'")).firstMatch
+  /// Waits until the screen has stopped changing and shows only the app: two screenshots, with an
+  /// answer from the app and then a second to draw between them, are the same, and no system
+  /// notification is up. The audit measures contrast on a screenshot, and the app can report its
+  /// elements before the screen shows them fully drawn. A notification, such as a new simulator's
+  /// "Ready for Apple Intelligence", covers the app and shades the text below it.
+  private func waitUntilSettled(_ app: XCUIApplication, size: String) {
+    let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+    let deadline = Date(timeIntervalSinceNow: Self.longestWait)
+    var last = XCUIScreen.main.screenshot().pngRepresentation
+    var blocker = "the screen was still changing"
+    while Date() < deadline {
+      // The app answers first, so a stalled app cannot spend the second meant for drawing.
+      let appAnswered = (try? app.snapshot()) != nil
+      let systemScreen = try? system.snapshot()
+      Thread.sleep(forTimeInterval: 1)
+      let next = XCUIScreen.main.screenshot().pngRepresentation
+      if !appAnswered {
+        blocker = "the app did not answer"
+      } else if let systemScreen {
+        if let notification = Self.notification(in: systemScreen) {
+          blocker = "a system notification covered the app: \"\(notification)\""
+        } else if next == last {
+          return
+        } else {
+          blocker = "the screen was still changing"
+        }
+      } else {
+        blocker = "the system did not say whether a notification was up"
+      }
+      last = next
+    }
+    XCTFail("The screen did not settle in \(Self.longestWait) seconds, at \(size): \(blocker)")
+  }
+
+  /// The words of the system notification on screen, if one is up.
+  private static func notification(in snapshot: any XCUIElementSnapshot) -> String? {
+    if snapshot.identifier == "NotificationShortLookView" { return snapshot.label }
+    return snapshot.children.lazy.compactMap(notification(in:)).first
+  }
+
+  /// Waits until the app shows an element that matches. It reads `snapshot()`, not
+  /// `waitForExistence`: while the app is stalled a snapshot throws, which is a "not yet", but an
+  /// element query fails the test after about 30 seconds.
+  private func waitFor(
+    _ name: String, in app: XCUIApplication, size: String,
+    where matches: (any XCUIElementSnapshot) -> Bool
+  ) {
+    func isShown(in snapshot: any XCUIElementSnapshot) -> Bool {
+      matches(snapshot) || snapshot.children.contains(where: isShown)
+    }
+    let deadline = Date(timeIntervalSinceNow: Self.longestWait)
+    while Date() < deadline {
+      if let snapshot = try? app.snapshot(), isShown(in: snapshot) { return }
+      Thread.sleep(forTimeInterval: 0.5)
+    }
+    XCTFail("The app did not show \(name) in \(Self.longestWait) seconds, at \(size)")
   }
 
   /// The Overview: the stale live line (the copies are days old), the now tile and the rain tile.
-  func testOverview() throws {
+  func testOverview() {
     for size in Self.textSizes {
       let app = launch(size: size)
-      XCTAssertTrue(nowTemperature(app).waitForExistence(timeout: 10))
-      try audit(app)
+      // The now tile's temperature, drawn once the snapshot has loaded.
+      waitFor("the temperature", in: app, size: size) {
+        $0.elementType == .button && $0.label.hasPrefix("Temperature")
+      }
+      audit(app, size: size)
     }
   }
 
   /// The Overview offline, on the snapshot the fixtures launch saved.
-  func testOffline() throws {
+  func testOffline() {
     for size in Self.textSizes {
       launch(size: size).terminate()
       let app = launch(["-LookoutOffline"], size: size, fixtures: false)
-      XCTAssertTrue(
-        app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Offline.'")).firstMatch
-          .waitForExistence(timeout: 10))
-      try audit(app)
+      waitFor("the offline note", in: app, size: size) {
+        $0.elementType == .staticText && $0.label.contains("Offline.")
+      }
+      audit(app, size: size)
     }
   }
 
   /// The Overview when a refresh fails with a server error, on the snapshot the fixtures launch
   /// saved.
-  func testCouldNotRefresh() throws {
+  func testCouldNotRefresh() {
     for size in Self.textSizes {
       launch(size: size).terminate()
       let app = launch(["-LookoutServerError"], size: size, fixtures: false)
       // The saved snapshot's age shows as for stale, and the note says it could not refresh.
       for words in ["Stale", "Could not refresh"] {
-        let label = NSPredicate(format: "label CONTAINS %@", words)
-        XCTAssertTrue(app.staticTexts.matching(label).firstMatch.waitForExistence(timeout: 10))
+        waitFor("\"\(words)\"", in: app, size: size) {
+          $0.elementType == .staticText && $0.label.contains(words)
+        }
       }
-      try audit(app)
+      audit(app, size: size)
     }
   }
 
-  func testTemperatureZoom() throws {
+  func testTemperatureZoom() {
     for size in Self.textSizes {
       let app = launch(["-LookoutTemperatureZoom", "YES"], size: size)
-      XCTAssertTrue(app.navigationBars["Temperature"].waitForExistence(timeout: 10))
-      try audit(app)
+      waitFor("the temperature zoom", in: app, size: size) {
+        $0.elementType == .navigationBar && $0.identifier == "Temperature"
+      }
+      audit(app, size: size)
     }
   }
 
   /// Settings: the top of the list as it opens, then its end, where the version row is.
-  func testSettings() throws {
+  func testSettings() {
     for size in Self.textSizes {
       let app = launch(["-LookoutSettings", "YES"], size: size)
-      XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 10))
-      try audit(app, systemColours: true)
+      waitFor("Settings", in: app, size: size) {
+        $0.elementType == .navigationBar && $0.identifier == "Settings"
+      }
+      audit(app, size: size, systemColours: true)
       let version = app.descendants(matching: .any)
         .matching(NSPredicate(format: "label MATCHES 'Version .+, build .+'")).firstMatch
       scrollToEnd(app, reaching: version)
       XCTAssertTrue(version.isHittable, "No version row at \(size)")
-      try audit(app, systemColours: true)
+      audit(app, size: size, systemColours: true)
     }
   }
 

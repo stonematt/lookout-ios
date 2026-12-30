@@ -1,0 +1,35 @@
+{
+  "configurations": [
+    {
+      "id": "6E0B4C1A-2F0D-4B7E-9C55-37A0D1700037",
+      "name": "Default",
+      "options": {}
+    }
+  ],
+  "defaultOptions": {
+    "defaultTestExecutionTimeAllowance": 600,
+    "targetForVariableExpansion": {
+      "containerPath": "container:Lookout.xcodeproj",
+      "identifier": "139B2CF43C112029F6219CE7",
+      "name": "Lookout"
+    },
+    "testTimeoutsEnabled": true
+  },
+  "testTargets": [
+    {
+      "target": {
+        "containerPath": "container:Lookout.xcodeproj",
+        "identifier": "B53EAEE7FFBF7D6114DC5F7E",
+        "name": "LookoutTests"
+      }
+    },
+    {
+      "target": {
+        "containerPath": "container:Lookout.xcodeproj",
+        "identifier": "F3F13E744F0182D2A6D7F2E5",
+        "name": "LookoutUITests"
+      }
+    }
+  ],
+  "version": 1
+}

@@ -24,7 +24,7 @@ What this repo answers once for a swarm run. Re-run the gates and the marker pro
 | format | `swift format lint --strict --recursive .` | ok |
 | test | `xcodebuild test -project Lookout.xcodeproj -scheme Lookout -destination id=<UDID> -derivedDataPath .build/DerivedData CODE_SIGNING_ALLOWED=NO` | 129 unit tests and 5 UI audits, 202 s |
 
-**Known flake** With other builds running, or in CI, an accessibility audit can fail with "Audit failed to complete in time". Run that test once more alone before calling the gate red.
+**Audit failures** An accessibility issue in the test output is a finding: read its element, kind and text size, and do not just run it again. "The audit did not finish", "The app did not show" and "The screen did not settle" are not findings about accessibility: look for a stalled app or runner, a screen that never appeared, an animation that never ends, or the system notification that the message names. How the audit waits is in `CONTRIBUTING.md`, Tests.
 
 **CI** The same gates on every PR into `dev`, 9 to 12 minutes. The runner's Xcode can be older than the local one: use no API newer than its SDK. Its Swift compiler has crashed on a method reference passed as a `Binding` setter; use a closure.
 
